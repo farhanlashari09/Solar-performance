@@ -11,6 +11,10 @@ node_modules
 dist
 dist-ssr
 *.local
+server/data/*.sqlite
+server/data/*.sqlite-wal
+server/data/*.sqlite-shm
+server/data/.encryption-key
 
 # Editor directories and files
 .vscode/*

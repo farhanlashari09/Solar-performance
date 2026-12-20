@@ -4,6 +4,25 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --sc-brand-forest: #173e32;
+  --sc-brand-forest-hover: #234d3b;
+  --sc-brand-green: #3b7056;
+  --sc-brand-gold: #cca52f;
+  --sc-page: #f2f3f1;
+  --sc-surface: #ffffff;
+  --sc-border: #e3e0d7;
+  --sc-ink: #191d1a;
+  --sc-muted: #565750;
+  --sc-success: #23724b;
+  --sc-warning: #8c6919;
+  --sc-danger: #b42318;
+  --sc-radius-card: 1rem;
+  --sc-shadow-card: 0 1px 4px rgba(0, 0, 0, 0.05);
+  --sc-shadow-popover: 0 16px 40px rgba(25, 29, 26, 0.16);
+}
+
 @layer base {
   html {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -28,6 +47,44 @@
   [dir="rtl"] {
     text-align: right;
   }
+
+  :focus-visible {
+    outline: 3px solid var(--sc-brand-gold);
+    outline-offset: 3px;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-160%);
+  border-radius: 0.75rem;
+  background: var(--sc-brand-forest);
+  padding: 0.75rem 1rem;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.solar-portal {
+  min-width: 0;
+  color: var(--sc-ink);
+}
+
+.solar-portal main {
+  min-width: 0;
+}
+
+.solar-portal table {
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 /* ── Custom Scrollbar ── */
@@ -72,9 +129,138 @@ select:user-valid:not(:placeholder-shown) {
   background: #ffffff;
 }
 .solar-card:hover {
-  box-shadow: 0 8px 24px rgba(5, 150, 105, 0.08);
-  border-color: #d1fae5;
+  box-shadow: 0 8px 24px rgba(167, 123, 26, 0.09);
+  border-color: #e8dfc7;
 }
+
+.solar-portal .bg-slate-950 { background-color: #191a18; }
+.solar-portal .bg-slate-900 { background-color: #252622; }
+.solar-portal .bg-slate-800 { background-color: #30312c; }
+.solar-portal .bg-brand-dark { background-color: #20251f; }
+.solar-portal .bg-brand-darkest { background-color: #191a18; }
+.solar-portal .bg-slate-50 { background-color: #f8f7f3; }
+.solar-portal .bg-slate-100 { background-color: #f1efe9; }
+.solar-portal .bg-slate-200 { background-color: #e8e4da; }
+.solar-portal .text-slate-900 { color: #191d1a; }
+.solar-portal .text-slate-800 { color: #2c2d29; }
+.solar-portal .text-slate-700 { color: #3c3d37; }
+.solar-portal .text-slate-600 { color: #565750; }
+.solar-portal .text-slate-500 { color: #70716b; }
+.solar-portal .text-slate-400 { color: #92928b; }
+.solar-portal .border-slate-100 { border-color: #eeece5; }
+.solar-portal .border-slate-200 { border-color: #e3e0d7; }
+.solar-portal .border-slate-700 { border-color: #474840; }
+.solar-portal .border-slate-800 { border-color: #3c3d37; }
+.solar-portal .hover\:bg-slate-700:hover { background-color: #41423b; }
+.solar-portal .bg-emerald-50,
+.solar-portal .hover\:bg-emerald-50:hover { background-color: #fbf4df; }
+.solar-portal .bg-emerald-100 { background-color: #f5ebc9; }
+.solar-portal .bg-emerald-500,
+.solar-portal .bg-emerald-600 { background-color: #20251f; }
+.solar-portal .from-brand-dark {
+  --tw-gradient-from: #20251f var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(32 37 31 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.solar-portal .from-brand-darkest {
+  --tw-gradient-from: #191a18 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(25 26 24 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.solar-portal .via-brand-dark {
+  --tw-gradient-to: rgb(32 37 31 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #20251f var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+.solar-portal .to-brand-dark { --tw-gradient-to: #20251f var(--tw-gradient-to-position); }
+.solar-portal .to-brand-darkest { --tw-gradient-to: #191a18 var(--tw-gradient-to-position); }
+.solar-portal .from-emerald-600 {
+  --tw-gradient-from: #20251f var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(32 37 31 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.solar-portal .from-emerald-500 {
+  --tw-gradient-from: #3a3b33 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(58 59 51 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.solar-portal .to-emerald-600,
+.solar-portal .to-emerald-700,
+.solar-portal .to-emerald-800 { --tw-gradient-to: #403a2c var(--tw-gradient-to-position); }
+.solar-portal .via-emerald-800 {
+  --tw-gradient-to: rgb(64 58 44 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #403a2c var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+.solar-portal .hover\:from-emerald-500:hover {
+  --tw-gradient-from: #3a3b33 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(58 59 51 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.solar-portal .hover\:bg-emerald-600:hover,
+.solar-portal .hover\:bg-emerald-700:hover { background-color: #3a3b33; }
+.solar-portal .text-emerald-100,
+.solar-portal .text-emerald-200,
+.solar-portal .text-emerald-300,
+.solar-portal .text-emerald-400,
+.solar-portal .text-emerald-500,
+.solar-portal .text-emerald-600,
+.solar-portal .text-emerald-700,
+.solar-portal .text-emerald-800,
+.solar-portal .text-emerald-900 { color: #8c6919; }
+.solar-portal .bg-slate-950 .text-emerald-100,
+.solar-portal .bg-slate-950 .text-emerald-200,
+.solar-portal .bg-slate-950 .text-emerald-300,
+.solar-portal .bg-slate-950 .text-emerald-400,
+.solar-portal .bg-slate-900 .text-emerald-100,
+.solar-portal .bg-slate-900 .text-emerald-200,
+.solar-portal .bg-slate-900 .text-emerald-300,
+.solar-portal .bg-slate-900 .text-emerald-400 { color: #f2d77a; }
+.solar-portal .text-white.text-emerald-300,
+.solar-portal .bg-emerald-500.text-emerald-400,
+.solar-portal .bg-emerald-600.text-emerald-400,
+.solar-portal .bg-emerald-600 .text-emerald-300,
+.solar-portal .bg-emerald-600 .text-emerald-400 { color: #f2d77a; }
+.solar-portal .border-emerald-100,
+.solar-portal .border-emerald-200,
+.solar-portal .border-emerald-300,
+.solar-portal .border-emerald-400,
+.solar-portal .border-emerald-500 { border-color: #e8dfc7; }
+.solar-portal [class~="bg-[#173e32]"] { background-color: #20251f; }
+.solar-portal [class~="border-[#102f25]"] { border-color: #393a34; }
+.solar-portal [class~="bg-[#2e5f49]"] { background-color: #3a3b33; }
+.solar-portal [class~="bg-[#e9f4ed]"],
+.solar-portal [class~="bg-[#e9eee4]"],
+.solar-portal [class~="bg-[#eff5ef]"],
+.solar-portal [class~="bg-[#e5eee4]"],
+.solar-portal [class~="bg-[#eaf4f3]"] { background-color: #fbf4df; }
+.solar-portal [class~="bg-[#f7f8f6]"],
+.solar-portal [class~="bg-[#f8faf8]"] { background-color: #faf9f6; }
+.solar-portal [class~="bg-[#477b61]"] { background-color: #d4a62b; }
+.solar-portal [class~="text-[#2e7158]"],
+.solar-portal [class~="text-[#2e634d]"],
+.solar-portal [class~="text-[#2e5f49]"],
+.solar-portal [class~="text-[#477b61]"],
+.solar-portal [class~="text-[#4c8066]"],
+.solar-portal [class~="text-[#3b7056]"],
+.solar-portal [class~="text-[#477b74]"] { color: #8c6919; }
+.solar-portal [class~="border-[#cfdfcf]"] { border-color: #e8dfc7; }
+.solar-portal [class~="bg-emerald-400/20"] { background-color: rgba(232, 183, 51, 0.18); }
+.solar-portal [class~="border-emerald-300/30"] { border-color: rgba(232, 183, 51, 0.3); }
+.solar-portal [class~="bg-[#173e32]"] .text-emerald-300,
+.solar-portal [class~="bg-[#173e32]"] .text-emerald-400,
+.solar-portal [class~="bg-gradient-to-r"] .text-emerald-300,
+.solar-portal [class~="bg-gradient-to-r"] .text-emerald-400 { color: #f2d77a; }
+.solar-portal [class~="border-[#e4e9e2]"],
+.solar-portal [class~="border-[#d9e5db]"] { border-color: #e8dfc7; }
+.solar-portal [class~="bg-[#f2f7f2]"] { background-color: #fcfaf4; }
+.solar-portal [class~="hover:bg-[#e8f1e8]"]:hover { background-color: #f7f0dc; }
+.solar-portal [class~="bg-[#2f604b]"] { background-color: #20251f; }
+.solar-portal [class~="hover:bg-[#234d3b]"]:hover { background-color: #3a3b33; }
+.solar-portal [class~="bg-[#e5e9e3]"] { background-color: #f1efe9; }
+.solar-portal [class~="bg-[#e5b548]"] { background-color: #e8b733; }
+.solar-portal [class~="hover:bg-[#f1c764]"]:hover { background-color: #f2d77a; }
+.solar-portal [class~="text-[#20372c]"] { color: #20251f; }
+.solar-portal [class~="text-[#2e5f49]"] { color: #8c6919; }
+.solar-portal .accent-emerald-600 { accent-color: #d4a62b; }
 
 .dashboard-frame {
   isolation: isolate;
@@ -168,6 +354,160 @@ select:user-valid:not(:placeholder-shown) {
 @keyframes dashboard-carousel-drift {
   from { transform: scale(1.02); }
   to { transform: scale(1.075); }
+}
+
+.solar-scene3d {
+  position: relative;
+  width: 220px;
+  height: 150px;
+  perspective: 700px;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+.solar-scene3d__world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: solar-scene-float 6s ease-in-out infinite;
+}
+.solar-scene3d__sun {
+  position: absolute;
+  top: 5%;
+  right: 12%;
+  width: 28%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8cc 0 7%, #f6d875 34%, #e8a73b 70%, #cb782b 100%);
+  box-shadow: 0 0 22px rgba(245, 193, 81, .38), inset -7px -8px 14px rgba(147, 81, 32, .16);
+  transform: translateZ(58px);
+}
+.solar-scene3d__orbit {
+  position: absolute;
+  top: -1%;
+  right: 2%;
+  width: 49%;
+  height: 45%;
+  border: 1px solid rgba(229, 188, 94, .42);
+  border-radius: 50%;
+  transform: rotateX(68deg) rotateZ(-23deg) translateZ(48px);
+}
+.solar-scene3d__cloud {
+  position: absolute;
+  width: 23%;
+  height: 8%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(208,220,224,.78));
+  box-shadow: 8px -6px 0 -2px rgba(255,255,255,.85), -7px -4px 0 -3px rgba(237,244,244,.9);
+  transform: translateZ(35px);
+}
+.solar-scene3d__cloud--one { left: 15%; top: 20%; }
+.solar-scene3d__cloud--two { right: 8%; top: 37%; transform: scale(.7) translateZ(30px); opacity: .7; }
+.solar-scene3d__ground {
+  position: absolute;
+  left: 5%;
+  bottom: 4%;
+  width: 90%;
+  height: 40%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(210, 216, 199, .62), rgba(173, 181, 164, .14) 68%, transparent 72%);
+  transform: rotateX(68deg) translateZ(-12px);
+}
+.solar-scene3d__panel {
+  position: absolute;
+  top: 36%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 2px;
+  width: 32%;
+  height: 38%;
+  padding: 3px;
+  border: 1px solid rgba(219, 231, 236, .8);
+  border-radius: 4px;
+  background: linear-gradient(135deg, #274963, #142b41 76%);
+  box-shadow: 2px 8px 12px rgba(12, 24, 34, .28), inset 0 1px 3px rgba(255,255,255,.25);
+  transform-style: preserve-3d;
+}
+.solar-scene3d__panel span {
+  border: 1px solid rgba(179, 209, 224, .28);
+  background: linear-gradient(135deg, rgba(109, 166, 192, .52), rgba(37, 74, 103, .55));
+}
+.solar-scene3d__panel--left { left: 17%; transform: rotateX(56deg) rotateZ(-25deg) translateZ(12px); }
+.solar-scene3d__panel--right { left: 49%; transform: rotateX(56deg) rotateZ(-25deg) translateZ(12px); }
+.solar-scene3d__rack {
+  position: absolute;
+  top: 61%;
+  width: 2px;
+  height: 24%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #7d8580, #d4d7cf 52%, #777d78);
+  transform: rotateZ(-25deg) translateZ(-2px);
+}
+.solar-scene3d__rack--left { left: 30%; }
+.solar-scene3d__rack--right { left: 62%; }
+.solar-scene3d__home {
+  position: absolute;
+  right: 4%;
+  bottom: 17%;
+  width: 17%;
+  height: 22%;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #f3ead4, #c8b997);
+  box-shadow: 3px 4px 0 rgba(87, 91, 77, .25);
+  transform: translateZ(8px);
+}
+.solar-scene3d__roof {
+  position: absolute;
+  left: -9%;
+  top: -18%;
+  width: 118%;
+  height: 33%;
+  background: linear-gradient(135deg, #805c43, #533d33);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.solar-scene3d__window {
+  position: absolute;
+  left: 38%;
+  bottom: 8%;
+  width: 26%;
+  height: 35%;
+  border: 1px solid rgba(83, 91, 90, .35);
+  background: linear-gradient(135deg, #a5cfcd, #456c77);
+}
+.solar-scene3d-header {
+  width: 96px;
+  height: 58px;
+  flex: 0 0 96px;
+  opacity: .9;
+}
+.solar-scene3d-landing {
+  position: absolute;
+  z-index: 1;
+  top: 24%;
+  left: 37%;
+  width: clamp(180px, 24vw, 320px);
+  height: clamp(125px, 17vw, 210px);
+  opacity: .92;
+  filter: drop-shadow(0 14px 20px rgba(13, 22, 18, .24));
+}
+.solar-scene3d-auth {
+  position: absolute;
+  top: 10%;
+  right: 7%;
+  width: 220px;
+  height: 145px;
+  opacity: .78;
+}
+@keyframes solar-scene-float {
+  0%, 100% { transform: translateY(0) rotateY(-5deg); }
+  50% { transform: translateY(-7px) rotateY(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .solar-scene3d__world { animation: none; }
+}
+@media (max-width: 640px) {
+  .solar-scene3d-landing { top: 31%; left: 22%; width: 190px; height: 130px; opacity: .75; }
+  .solar-scene3d-auth { top: 12%; right: 2%; width: 120px; height: 82px; opacity: .52; }
 }
 @keyframes dashboard-chart-draw {
   to { stroke-dashoffset: 0; }

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Language } from '../../types';
+import { GoogleSignInButton } from './GoogleSignInButton';
+import { SolarScene3D } from '../common/SolarScene3D';
 import {
   Sun,
   Mail,
@@ -89,6 +91,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({ onBackToLanding }) => {
     verifyEmailCode,
     completeRegistration,
     login,
+    loginWithGoogle,
     pendingEmail,
     isEmailVerified,
     startForgotPassword,
@@ -277,6 +280,36 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({ onBackToLanding }) => {
     }
   };
 
+  const handleGoogleCredential = async (credential: string) => {
+    resetFeedback();
+    setIsLoading(true);
+    const result = await loginWithGoogle(credential);
+    setIsLoading(false);
+    if (!result.success) {
+      setErrorMessage(result.message || msg(
+        'Google sign-in failed. Please try again.',
+        'گوگل کے ذریعے لاگ ان نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
+        'Google sign-in nahi ho saka. Dobara koshish karein.'
+      ));
+    }
+  };
+
+  const googleSignInControl = (
+    <div className="mt-5 space-y-3">
+      <div className="flex items-center gap-3 text-[11px] font-medium text-slate-400">
+        <span className="h-px flex-1 bg-slate-200" />
+        <span>{msg('or continue with', 'یا اس کے ذریعے جاری رکھیں', 'ya is ke zariye jari rakhein')}</span>
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+      <GoogleSignInButton
+        onCredential={handleGoogleCredential}
+        onError={setErrorMessage}
+        language={language}
+        disabled={isLoading}
+      />
+    </div>
+  );
+
   // Screen E: Forgot Password - Step 1: Send recovery OTP to user's real email
   const handleForgotEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -408,6 +441,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({ onBackToLanding }) => {
       {/* Background ambient lighting */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <SolarScene3D className="solar-scene3d-auth" />
 
       {/* Back to Landing Page button */}
       {onBackToLanding && (
@@ -420,10 +454,6 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({ onBackToLanding }) => {
           <span>{msg('Back to Home', 'ہوم پیج', 'Back to Home')}</span>
         </button>
       )}
-      <span className="absolute bottom-4 left-4 z-10 rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-medium text-white/80 backdrop-blur-sm">
-        Illustrative interface · Not live telemetry
-      </span>
-
       {/* Language switcher — always visible top-right on dark background */}
       <div className="absolute top-5 right-5 z-20">
         <LanguageSwitcher language={language} setLanguage={setLanguage} dark />
@@ -573,6 +603,8 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({ onBackToLanding }) => {
               </button>
             </form>
 
+            {googleSignInControl}
+
             <div className="mt-6 pt-5 border-t border-slate-100 text-center">
               <p className="text-xs text-slate-600">
                 {msg("Don't have an account?", 'کیا نیا اکاؤنٹ بنانا ہے؟', 'Naye user hain?')}{' '}
@@ -651,6 +683,8 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({ onBackToLanding }) => {
                 <ArrowRight className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
               </button>
             </form>
+
+            {googleSignInControl}
 
             <div className="mt-6 pt-5 border-t border-slate-100 text-center">
               <p className="text-xs text-slate-600">

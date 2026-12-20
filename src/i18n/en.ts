@@ -243,10 +243,6 @@ export const en = {
     timelineInProgress: 'In Progress',
     timelineCompleted: 'Completed',
     currentStage: 'Current Stage',
-    demoControlsNotice: 'Service-request examples are illustrative and do not dispatch a technician.',
-    simulateAccept: 'Simulate: Technician Accepts',
-    simulateStart: 'Simulate: Start Work',
-    simulateComplete: 'Simulate: Complete Service with Report',
 
     // History
     serviceDate: 'Service Date',

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { ChatMessage, Language } from '../../types';
-import { findChatbotResponse, defaultQuestionsByLang } from '../../data/mockChatbot';
+import { findChatbotResponse, defaultQuestionsByLang } from '../../data/solarKnowledge';
 import { chatApi } from '../../services/api';
 import {
   MessageSquare,

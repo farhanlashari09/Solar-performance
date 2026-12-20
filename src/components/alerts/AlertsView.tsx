@@ -14,18 +14,39 @@ import {
   ExternalLink,
   Check,
 } from 'lucide-react';
+import { translatePortalText } from '../../i18n/portal';
 
 interface AlertsViewProps {
   onNavigate: (route: string) => void;
 }
 
 export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
-  const { t, isRtl } = useLanguage();
+  const { t, isRtl, language } = useLanguage();
   const { alerts, systems, markAlertAsRead, markAlertAsUnread, markAllAlertsAsRead } = useSolar();
 
   const [severityFilter, setSeverityFilter] = useState<'all' | 'warning' | 'critical' | 'info'>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [selectedAlert, setSelectedAlert] = useState<AlertItem | null>(null);
+  const [actionError, setActionError] = useState('');
+
+  const updateReadState = async (alert: AlertItem) => {
+    setActionError('');
+    try {
+      if (alert.isRead) await markAlertAsUnread(alert.id);
+      else await markAlertAsRead(alert.id);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not update alert.');
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    setActionError('');
+    try {
+      await markAllAlertsAsRead();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not update alerts.');
+    }
+  };
 
   const filteredAlerts = alerts.filter((alert) => {
     if (unreadOnly && alert.isRead) return false;
@@ -43,9 +64,10 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
               {t.alerts.title}
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-              {alerts.filter(a => !a.isRead).length} Unread
+              {alerts.filter(a => !a.isRead).length} {translatePortalText(language, 'Unread')}
             </span>
           </div>
+          {actionError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{actionError}</p>}
           <p className="text-xs text-slate-500 mt-1">
             {t.alerts.subtitle}
           </p>
@@ -53,7 +75,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
 
         {/* Global Action: Mark All Read */}
         <button
-          onClick={markAllAlertsAsRead}
+          onClick={() => { void handleMarkAllRead(); }}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs transition-colors self-start sm:self-auto"
         >
           <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -65,7 +87,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
       <div className="solar-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-slate-500 mr-1 flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5 text-slate-400" /> Filter:
+            <Filter className="w-3.5 h-3.5 text-slate-400" /> {translatePortalText(language, 'Filter:')}
           </span>
 
           <button
@@ -86,7 +108,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
                 : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
             }`}
           >
-            Critical Only
+            {translatePortalText(language, 'Critical Only')}
           </button>
           <button
             onClick={() => setSeverityFilter('warning')}
@@ -96,7 +118,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
                 : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
             }`}
           >
-            Warnings
+            {translatePortalText(language, 'Warnings')}
           </button>
           <button
             onClick={() => setSeverityFilter('info')}
@@ -106,7 +128,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
                 : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
             }`}
           >
-            Informational
+            {translatePortalText(language, 'Informational')}
           </button>
         </div>
 
@@ -155,7 +177,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
                         {alert.category}
                       </span>
                       <span className="text-xs font-semibold text-slate-500">
-                        Affects: <span className="font-bold text-slate-800">{system?.name || alert.systemId}</span>
+                        {translatePortalText(language, 'Affects')}: <span className="font-bold text-slate-800">{system?.name || alert.systemId}</span>
                       </span>
                       <span className="text-slate-300">•</span>
                       <span className="text-xs text-slate-400 flex items-center gap-1">
@@ -164,7 +186,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
                       </span>
                       {!alert.isRead && (
                         <span className="px-1.5 py-0.2 rounded bg-emerald-500 text-white text-[9px] font-extrabold uppercase">
-                          New
+                          {translatePortalText(language, 'New')}
                         </span>
                       )}
                     </div>
@@ -198,18 +220,14 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ onNavigate }) => {
                             ? t.alerts.inspectPerformance
                             : alert.actionRoute === 'technicians'
                             ? t.alerts.bookTechnician
-                            : 'Open Action'}
+                            : translatePortalText(language, 'Open Action')}
                         </span>
                         <ArrowRight className={`w-3.5 h-3.5 ${isRtl ? 'rotate-180' : ''}`} />
                       </button>
                     )}
 
                     <button
-                      onClick={() =>
-                        alert.isRead
-                          ? markAlertAsUnread(alert.id)
-                          : markAlertAsRead(alert.id)
-                      }
+                      onClick={() => { void updateReadState(alert); }}
                       className="text-xs text-slate-400 hover:text-slate-700 py-1 px-2 font-medium"
                     >
                       {alert.isRead ? t.alerts.markAsUnread : t.alerts.markAsRead}

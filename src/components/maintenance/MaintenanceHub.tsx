@@ -4,21 +4,15 @@ import { useSolar } from '../../context/SolarContext';
 import { useMaintenance } from '../../context/MaintenanceContext';
 import { ServiceStatus, Technician } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
+import { translatePortalText, translateStatus } from '../../i18n/portal';
 import {
-  Wrench,
   PlusCircle,
   Clock,
   CheckCircle2,
-  Calendar,
   Camera,
-  UserCheck,
-  AlertCircle,
   ArrowRight,
   TrendingUp,
   FileText,
-  Upload,
-  Sparkles,
-  Zap,
 } from 'lucide-react';
 
 interface MaintenanceHubProps {
@@ -32,14 +26,13 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
   preSelectedTechnician,
   onClearPreSelectedTechnician,
 }) => {
-  const { t, isRtl } = useLanguage();
+  const { t, language } = useLanguage();
+  const tr = (text: string) => translatePortalText(language, text);
   const { systems, activeSystem } = useSolar();
   const {
     serviceRequests,
     technicians,
     createServiceRequest,
-    advanceRequestStatus,
-    verificationData,
   } = useMaintenance();
 
   const [activeTab, setActiveTab] = useState<'tracking' | 'newRequest' | 'history' | 'verification'>(
@@ -50,46 +43,57 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
   const [selectedSystemId, setSelectedSystemId] = useState(activeSystem.id);
   const [problemCategory, setProblemCategory] = useState('Panel Cleaning & Dust/Soiling Removal');
   const [description, setDescription] = useState('');
-  const [preferredDate, setPreferredDate] = useState('2026-10-15');
+  const [minimumPreferredDate] = useState(() => {
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    return today.toISOString().slice(0, 10);
+  });
+  const [preferredDate, setPreferredDate] = useState(() => {
+    return minimumPreferredDate;
+  });
   const [selectedTechId, setSelectedTechId] = useState<string>(
     preSelectedTechnician ? preSelectedTechnician.id : ''
   );
   const [attachedPhotoName, setAttachedPhotoName] = useState<string>('');
   const [attachedPhotoUrl, setAttachedPhotoUrl] = useState<string>('');
   const [submissionSuccessRef, setSubmissionSuccessRef] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Handle Photo upload simulation
+  // Handle an optional local photo selection
   const handlePhotoUploadSim = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setAttachedPhotoName(file.name);
       setAttachedPhotoUrl(URL.createObjectURL(file));
-    } else {
-      // Mock photo
-      setAttachedPhotoName('solar_panel_dirt_sample.jpg');
-      setAttachedPhotoUrl('https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&w=600&q=80');
     }
   };
 
-  const handleNewRequestSubmit = (e: React.FormEvent) => {
+  const handleNewRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) return;
-
-    const newReq = createServiceRequest({
-      systemId: selectedSystemId,
-      technicianId: selectedTechId || undefined,
-      problemCategory,
-      description,
-      preferredDate,
-      photoUrl: attachedPhotoUrl || undefined,
-      photoName: attachedPhotoName || undefined,
-    });
-
-    setSubmissionSuccessRef(newReq.id);
-    setDescription('');
-    setAttachedPhotoName('');
-    setAttachedPhotoUrl('');
-    if (onClearPreSelectedTechnician) onClearPreSelectedTechnician();
+    setIsSubmitting(true);
+    setSubmissionError('');
+    try {
+      const newReq = await createServiceRequest({
+        systemId: selectedSystemId,
+        technicianId: selectedTechId || undefined,
+        problemCategory,
+        description,
+        preferredDate,
+        photoUrl: attachedPhotoUrl || undefined,
+        photoName: attachedPhotoName || undefined,
+      });
+      setSubmissionSuccessRef(newReq.id);
+      setDescription('');
+      setAttachedPhotoName('');
+      setAttachedPhotoUrl('');
+      if (onClearPreSelectedTechnician) onClearPreSelectedTechnician();
+    } catch (error) {
+      setSubmissionError(error instanceof Error ? error.message : 'Could not submit the service request.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const activeRequests = serviceRequests.filter((r) => r.status !== 'Completed');
@@ -106,6 +110,10 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
           {t.maintenance.subtitle}
         </p>
       </div>
+
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950" role="note">
+        {tr('Service requests are saved in this browser only. They are not sent to a live dispatch or technician system.')}
+      </p>
 
       {/* Tabs Navigation */}
       <div className="flex border-b border-slate-200 gap-2 overflow-x-auto text-xs">
@@ -176,15 +184,15 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
           {activeRequests.length === 0 ? (
             <div className="solar-card p-12 text-center text-slate-400 space-y-3">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-              <h3 className="font-bold text-slate-800 text-base">No Active Maintenance Requests</h3>
+              <h3 className="font-bold text-slate-800 text-base">{tr('No Active Maintenance Requests')}</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                All scheduled servicing has been resolved or none have been logged yet for your solar array.
+                {tr('All scheduled servicing has been resolved or none have been logged yet for your solar array.')}
               </p>
               <button
                 onClick={() => setActiveTab('newRequest')}
                 className="mt-2 py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
-                Log New Service Request
+                {tr('Log New Service Request')}
               </button>
             </div>
           ) : (
@@ -203,11 +211,11 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                           {req.id}
                         </span>
                         <h3 className="text-base font-bold text-slate-900">
-                          {req.problemCategory}
+                          {tr(req.problemCategory)}
                         </h3>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">
-                        System: <span className="font-bold text-slate-800">{system?.name || req.systemId}</span> • Preferred Date: {req.preferredDate}
+                        {tr('System:')} <span className="font-bold text-slate-800">{system?.name || req.systemId}</span> • {tr('Preferred Date:')} {req.preferredDate}
                       </p>
                     </div>
 
@@ -219,7 +227,7 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   {/* Status Timeline */}
                   <div>
                     <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">
-                      Service Progress Milestone Timeline
+                      {tr('Service Progress Milestone Timeline')}
                     </h4>
 
                     {/* Progress Bar Line */}
@@ -246,7 +254,7 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                                 isReached ? 'text-slate-900' : 'text-slate-400'
                               }`}
                             >
-                              {stg}
+                              {translateStatus(language, stg)}
                             </span>
                           </div>
                         );
@@ -257,80 +265,28 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   {/* Description & Details */}
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-2">
                     <p className="text-slate-700 leading-relaxed">
-                      <span className="font-bold text-slate-900">Reported Issue: </span>
+                      <span className="font-bold text-slate-900">{tr('Reported Issue:')} </span>
                       {req.description}
                     </p>
                     <div className="flex items-center gap-4 text-slate-500 pt-1">
-                      <span>Technician: <strong className="text-slate-800">{req.technicianName}</strong></span>
-                      <span>Logged on: {req.createdAt}</span>
+                      <span>{tr('Technician:')} <strong className="text-slate-800">{req.technicianName}</strong></span>
+                      <span>{tr('Logged on:')} {req.createdAt}</span>
                     </div>
 
                     {req.photoUrl && (
                       <div className="mt-2 pt-2 border-t border-slate-200 flex items-center gap-3">
                         <img
                           src={req.photoUrl}
-                          alt="Fault attachment"
+                          alt={tr('Fault attachment')}
                           className="w-14 h-14 object-cover rounded-lg border border-slate-200"
                         />
                         <span className="text-slate-500 text-[11px]">
-                          Attached photo: {req.photoName || 'fault_photo.jpg'}
+                          {tr('Attached photo:')} {req.photoName || 'fault_photo.jpg'}
                         </span>
                       </div>
                     )}
                   </div>
 
-                  {/* Interactive Demo Control Bar */}
-                  <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-50 to-slate-50 border border-emerald-200/80">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="px-1.5 py-0.2 bg-emerald-700 text-white text-[10px] font-bold rounded">
-                        Interactive Demo Workflow
-                      </span>
-                      <p className="text-xs text-slate-600 font-medium">
-                        {t.maintenance.demoControlsNotice}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {req.status === 'Requested' && (
-                        <button
-                          onClick={() => advanceRequestStatus(req.id, 'Accepted')}
-                          className="py-1.5 px-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
-                        >
-                          <span>{t.maintenance.simulateAccept}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-
-                      {req.status === 'Accepted' && (
-                        <button
-                          onClick={() => advanceRequestStatus(req.id, 'In Progress')}
-                          className="py-1.5 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
-                        >
-                          <span>{t.maintenance.simulateStart}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-
-                      {req.status === 'In Progress' && (
-                        <button
-                          onClick={() => advanceRequestStatus(req.id, 'Completed')}
-                          className="py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
-                        >
-                          <span>{t.maintenance.simulateComplete}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-
-                      {req.status === 'Requested' && (
-                        <button
-                          onClick={() => advanceRequestStatus(req.id, 'Completed')}
-                          className="py-1.5 px-3 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors"
-                        >
-                          Quick Fast-Forward to Completed
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
               );
             })
@@ -347,14 +303,14 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                 <CheckCircle2 className="w-10 h-10" />
               </div>
               <h2 className="text-xl font-bold text-slate-900">
-                Service Request Submitted!
+                {tr('Service Request Submitted!')}
               </h2>
               <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                 {t.maintenance.requestCreatedSuccess}{' '}
                 <strong className="font-mono text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                   {submissionSuccessRef}
                 </strong>
-                . Our technician has been dispatched in simulation mode.
+                {tr('. It is now saved and visible in your service timeline.')}
               </p>
               <div className="pt-2 flex justify-center gap-3">
                 <button
@@ -364,7 +320,7 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   }}
                   className="py-2.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-700/20"
                 >
-                  Track Request in Live Timeline
+                  {tr('Track Request in Live Timeline')}
                 </button>
               </div>
             </div>
@@ -375,15 +331,20 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   {t.maintenance.newRequestTitle}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Connect with accredited technicians for cleaning, inverter inspection, or DC wiring repair.
+                  {tr('Connect with accredited technicians for cleaning, inverter inspection, or DC wiring repair.')}
                 </p>
               </div>
 
               <form onSubmit={handleNewRequestSubmit} className="space-y-4 text-xs">
+                {submissionError && (
+                  <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                    {tr(submissionError)}
+                  </p>
+                )}
                 {/* System Selection */}
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Solar System
+                    {tr('Solar System')}
                   </label>
                   <select
                     value={selectedSystemId}
@@ -449,6 +410,7 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   <input
                     type="date"
                     required
+                    min={minimumPreferredDate}
                     value={preferredDate}
                     onChange={(e) => setPreferredDate(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800"
@@ -474,7 +436,7 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   </select>
                 </div>
 
-                {/* Photo Attachment (Simulated) */}
+                {/* Photo Attachment */}
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
                     {t.maintenance.attachPhoto}
@@ -482,7 +444,7 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   <div className="flex items-center gap-3">
                     <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer font-bold text-slate-700">
                       <Camera className="w-4 h-4 text-emerald-600" />
-                      <span>{attachedPhotoName ? 'Change Photo' : 'Upload Photo'}</span>
+                      <span>{attachedPhotoName ? tr('Change Photo') : tr('Upload Photo')}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -490,16 +452,6 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                         className="hidden"
                       />
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAttachedPhotoName('sample_panel_photo.jpg');
-                        setAttachedPhotoUrl('https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&w=600&q=80');
-                      }}
-                      className="text-emerald-700 underline text-[11px] font-semibold"
-                    >
-                      Use Sample Photo
-                    </button>
                     {attachedPhotoName && (
                       <span className="text-slate-500 text-[11px] font-medium truncate max-w-[200px]">
                         ✓ {attachedPhotoName}
@@ -512,9 +464,10 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                 <div className="pt-3">
                   <button
                     type="submit"
-                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md shadow-emerald-700/20 transition-all flex items-center justify-center gap-2"
+                    disabled={isSubmitting}
+                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 text-white rounded-xl font-bold text-xs shadow-md shadow-emerald-700/20 transition-all flex items-center justify-center gap-2"
                   >
-                    <span>{t.maintenance.submitRequestBtn}</span>
+                    <span>{isSubmitting ? tr('Submitting…') : t.maintenance.submitRequestBtn}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -535,10 +488,10 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                     <span className="font-mono text-xs font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                       {rec.id}
                     </span>
-                    <h3 className="font-bold text-sm text-slate-900">{rec.problemCategory}</h3>
+                    <h3 className="font-bold text-sm text-slate-900">{tr(rec.problemCategory)}</h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    Completed on: <strong className="text-slate-800">{rec.workReport?.completedDate || rec.createdAt}</strong> • Assigned: <strong className="text-slate-800">{rec.technicianName}</strong>
+                    {tr('Completed on:')} <strong className="text-slate-800">{rec.workReport?.completedDate || rec.createdAt}</strong> • {tr('Assigned:')} <strong className="text-slate-800">{rec.technicianName}</strong>
                   </p>
                 </div>
                 <StatusBadge status="Completed" />
@@ -563,13 +516,13 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
                   {rec.workReport.beforeKwhDaily && rec.workReport.afterKwhDaily && (
                     <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <span className="text-slate-500 text-[11px] block">Before vs After Daily Yield:</span>
+                        <span className="text-slate-500 text-[11px] block">{tr('Before vs After Daily Yield:')}</span>
                         <span className="font-semibold text-slate-900">
                           {rec.workReport.beforeKwhDaily} kWh/day ➔ {rec.workReport.afterKwhDaily} kWh/day
                         </span>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold shadow-2xs">
-                        +{rec.workReport.improvementPct}% Output Recovery
+                        +{rec.workReport.improvementPct}% {tr('Output Recovery')}
                       </span>
                     </div>
                   )}
@@ -583,75 +536,38 @@ export const MaintenanceHub: React.FC<MaintenanceHubProps> = ({
       {/* TAB 4: POST-MAINTENANCE PERFORMANCE VERIFICATION */}
       {activeTab === 'verification' && (
         <div className="space-y-6">
-          <div className="solar-card p-6 border-l-4 border-l-emerald-600">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
-              <div>
-                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                  Verified Case Study
-                </span>
-                <h3 className="text-lg font-bold text-slate-900 mt-1">
-                  {verificationData.serviceType}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Serviced on {verificationData.serviceDate} by {verificationData.technician}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-right">
-                <span className="text-[11px] text-slate-500 block">Measured Daily Uplift</span>
-                <span className="text-xl font-extrabold text-emerald-700">
-                  +{verificationData.yieldGainPct}% (+{verificationData.yieldGainKwh} kWh/day)
-                </span>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200/80 leading-relaxed mb-6">
-              {verificationData.weatherContext}
-            </p>
-
-            {/* Before vs After Tables Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              {/* Pre-Service 4 Days */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-white">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                  <span className="font-bold text-slate-800">Pre-Service Daily Readings</span>
-                  <span className="text-slate-500 font-semibold">Avg: {verificationData.preAvgKwh} kWh</span>
-                </div>
-                <div className="space-y-1.5">
-                  {verificationData.preServiceDays.map((d) => (
-                    <div key={d.day} className="flex items-center justify-between py-1 px-2 rounded bg-slate-50 text-slate-700">
-                      <span>{d.day} ({d.condition})</span>
-                      <span className="font-bold">{d.actualKwh} kWh</span>
+          {completedRequests.some((request) => request.workReport) ? (
+            completedRequests
+              .filter((request) => request.workReport)
+              .map((request) => (
+                <article key={request.id} className="solar-card p-6 border-l-4 border-l-emerald-600">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">{tr('Completed work report')}</p>
+                  <h3 className="mt-1 text-lg font-bold text-slate-900">{tr(request.problemCategory)}</h3>
+                  <p className="mt-1 text-xs text-slate-500">{tr('Completed on')} {request.workReport?.completedDate}</p>
+                  {request.workReport?.beforeKwhDaily && request.workReport?.afterKwhDaily && (
+                    <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <span className="text-slate-500">{tr('Before')}</span>
+                        <p className="mt-1 text-xl font-bold text-slate-900">{request.workReport.beforeKwhDaily} kWh/day</p>
+                      </div>
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                        <span className="text-slate-500">{tr('After')}</span>
+                        <p className="mt-1 text-xl font-bold text-emerald-800">{request.workReport.afterKwhDaily} kWh/day</p>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Post-Service 4 Days */}
-              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/20">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-emerald-100">
-                  <span className="font-bold text-emerald-900">Post-Service Daily Readings</span>
-                  <span className="text-emerald-700 font-semibold">Avg: {verificationData.postAvgKwh} kWh</span>
-                </div>
-                <div className="space-y-1.5">
-                  {verificationData.postServiceDays.map((d) => (
-                    <div key={d.day} className="flex items-center justify-between py-1 px-2 rounded bg-emerald-50 text-emerald-900">
-                      <span>{d.day} ({d.condition})</span>
-                      <span className="font-bold">{d.actualKwh} kWh</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Honest Causality Disclaimer per Section 10 */}
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-start gap-2.5 text-xs text-slate-500">
-              <AlertCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">
-                {t.maintenance.causalityNotice}
+                  )}
+                  <p className="mt-4 text-xs leading-5 text-slate-600">{request.workReport?.workPerformed}</p>
+                </article>
+              ))
+          ) : (
+            <div className="solar-card p-10 text-center">
+              <TrendingUp className="mx-auto h-8 w-8 text-slate-400" />
+              <h3 className="mt-3 text-sm font-bold text-slate-800">{tr('No measured post-maintenance report is available')}</h3>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-slate-500">
+                {tr('Before-and-after readings will appear here only when they are included with a completed service report.')}
               </p>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

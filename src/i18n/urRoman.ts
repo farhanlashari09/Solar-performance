@@ -243,10 +243,6 @@ export const urRoman = {
     timelineInProgress: 'Kaam Jaari Hai',
     timelineCompleted: 'Mukammal Ho Gaya',
     currentStage: 'Mojooda Stage',
-    demoControlsNotice: 'Service request ki misaalein sirf wazahat ke liye hain, technician dispatch nahi hota.',
-    simulateAccept: 'Simulate: Technician Ne Accept Kiya',
-    simulateStart: 'Simulate: Kaam Shuru Hua',
-    simulateComplete: 'Simulate: Kaam Report Ke Sath Complete',
 
     // History
     serviceDate: 'Service Ki Tareekh',

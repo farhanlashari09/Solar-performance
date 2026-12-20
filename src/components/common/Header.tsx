@@ -3,17 +3,16 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSolar } from '../../context/SolarContext';
 import { useAuth } from '../../context/AuthContext';
 import { Language } from '../../types';
+import { translatePortalText } from '../../i18n/portal';
+import { SolarScene3D } from './SolarScene3D';
 import {
   Sun,
   Globe,
   Bell,
   Menu,
-  X,
   ChevronDown,
-  Info,
   Check,
   PlusCircle,
-  Zap,
   ShieldCheck,
 } from 'lucide-react';
 
@@ -43,23 +42,27 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+    <header className="sticky top-0 z-30 bg-[#f2f3f1]/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
           {/* Left: Mobile Menu button & Logo */}
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={onOpenMobileMenu}
               className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-              aria-label="Open sidebar navigation"
+              aria-label={translatePortalText(language, 'Open sidebar navigation')}
+              aria-haspopup="true"
             >
               <Menu className="w-5 h-5" />
             </button>
 
             {/* Logo */}
-            <div
-              onClick={() => onNavigate('dashboard')}
-              className="flex items-center gap-2.5 cursor-pointer select-none group"
+            <button
+              type="button"
+              onClick={() => onNavigate(isAdmin ? 'admin-overview' : 'dashboard')}
+              className="flex items-center gap-2.5 cursor-pointer select-none group text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 rounded-lg"
+              aria-label={translatePortalText(language, 'Go to portal home')}
             >
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-brand-dark flex items-center justify-center text-white shadow-sm shadow-emerald-700/20 group-hover:scale-105 transition-transform">
                 <Sun className="w-5 h-5 text-amber-300 animate-spin-slow" />
@@ -72,15 +75,21 @@ export const Header: React.FC<HeaderProps> = ({
                   {t.tagline.split('—')[0]}
                 </span>
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Center: Solar System Selector */}
-          <div className="hidden md:flex items-center">
+          {!isAdmin && (
+            <div className="hidden md:flex items-center">
+              <SolarScene3D className="solar-scene3d-header" />
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setIsSystemMenuOpen(!isSystemMenuOpen)}
                 className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100/80 text-slate-800 text-sm font-medium transition-colors"
+                aria-expanded={isSystemMenuOpen}
+                aria-haspopup="true"
+                aria-controls="system-selector-menu"
               >
                 <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
                 <div className="flex items-center gap-1.5">
@@ -96,24 +105,28 @@ export const Header: React.FC<HeaderProps> = ({
               {/* System Dropdown */}
               {isSystemMenuOpen && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
+                  <button
+                    type="button"
+                    aria-label={translatePortalText(language, 'Close system menu')}
+                    className="fixed inset-0 z-40 cursor-default"
                     onClick={() => setIsSystemMenuOpen(false)}
-                  ></div>
+                  />
                   <div
+                    id="system-selector-menu"
                     className={`absolute ${
                       isRtl ? 'left-0' : 'right-0'
                     } mt-2 w-80 rounded-xl bg-white border border-slate-200 shadow-xl py-2 z-50 text-left`}
                   >
                     <div className="px-3.5 py-2 border-b border-slate-100">
                       <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                        Registered Solar Assets
+                        {translatePortalText(language, 'Registered Solar Assets')}
                       </p>
                     </div>
                     <div className="max-h-60 overflow-y-auto py-1">
                       {systems.map((s) => (
                         <button
                           key={s.id}
+                          type="button"
                           onClick={() => {
                             setActiveSystemId(s.id);
                             setIsSystemMenuOpen(false);
@@ -139,6 +152,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <div className="p-2 border-t border-slate-100 bg-slate-50/50">
                       <button
+                        type="button"
                         onClick={() => {
                           setIsSystemMenuOpen(false);
                           onOpenOnboarding();
@@ -154,26 +168,33 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
           </div>
+          )}
+          {isAdmin && (
+            <div className="hidden md:flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700" aria-label={translatePortalText(language, 'Admin workspace')}>
+              <ShieldCheck className="h-4 w-4 text-amber-700" />
+              {translatePortalText(language, 'Admin workspace')}
+            </div>
+          )}
 
-          {/* Right: Database Live Badge, Language Selector, Alerts, Profile */}
+          {/* Right: Admin controls, Language Selector, Alerts, Profile */}
           <div className="flex items-center gap-2.5">
             {isAdmin && (
-              <button
-                onClick={() => onNavigate('admin')}
-                title="Open admin database and platform controls"
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-xs font-semibold hover:bg-emerald-100 transition-colors cursor-pointer"
-              >
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-xs font-semibold">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Admin</span>
-              </button>
+                <span>{translatePortalText(language, 'Admin role')}</span>
+              </span>
             )}
 
             {/* Language Selector */}
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors"
-                aria-label="Change application language"
+                aria-label={translatePortalText(language, 'Change application language')}
+                aria-expanded={isLangMenuOpen}
+                aria-haspopup="true"
+                aria-controls="language-selector-menu"
               >
                 <Globe className="w-4 h-4 text-emerald-700" />
                 <span className="hidden sm:inline">
@@ -184,11 +205,14 @@ export const Header: React.FC<HeaderProps> = ({
 
               {isLangMenuOpen && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
+                  <button
+                    type="button"
+                    aria-label={translatePortalText(language, 'Close language menu')}
+                    className="fixed inset-0 z-40 cursor-default"
                     onClick={() => setIsLangMenuOpen(false)}
-                  ></div>
+                  />
                   <div
+                    id="language-selector-menu"
                     className={`absolute ${
                       isRtl ? 'left-0' : 'right-0'
                     } mt-2 w-44 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 z-50`}
@@ -196,6 +220,7 @@ export const Header: React.FC<HeaderProps> = ({
                     {languages.map((l) => (
                       <button
                         key={l.code}
+                        type="button"
                         onClick={() => {
                           setLanguage(l.code);
                           setIsLangMenuOpen(false);
@@ -219,10 +244,12 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Notification Bell */}
-            <button
+            {!isAdmin && <button
+              type="button"
               onClick={() => onNavigate('alerts')}
               className="relative p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-              aria-label="View notifications and alerts"
+              aria-label={translatePortalText(language, 'View notifications and alerts')}
+              title={translatePortalText(language, 'View notifications and alerts')}
             >
               <Bell className="w-5 h-5" />
               {unreadAlertCount > 0 && (
@@ -230,20 +257,22 @@ export const Header: React.FC<HeaderProps> = ({
                   {unreadAlertCount}
                 </span>
               )}
-            </button>
+            </button>}
 
             {/* User Profile Pill */}
-            <div
+            <button
+              type="button"
               onClick={() => onNavigate('profile')}
-              className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors"
+              aria-label={translatePortalText(language, 'Open profile settings')}
+              className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
             >
               <div className="w-7 h-7 rounded-full bg-brand-dark text-emerald-300 flex items-center justify-center text-xs font-bold shadow-xs">
                 {currentUser?.avatar || 'U'}
               </div>
               <span className="hidden md:inline text-xs font-semibold text-slate-800 truncate max-w-[100px]">
-                {currentUser?.name || 'Homeowner'}
+                {currentUser?.name || translatePortalText(language, 'Homeowner')}
               </span>
-            </div>
+            </button>
           </div>
         </div>
       </div>

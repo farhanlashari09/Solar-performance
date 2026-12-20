@@ -1,47 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useMaintenance } from '../../context/MaintenanceContext';
 import { Technician } from '../../types';
 import {
-  Users,
   Search,
-  Filter,
   Star,
-  CheckCircle,
   MapPin,
-  Cpu,
-  Clock,
-  Briefcase,
   ShieldCheck,
   X,
-  Phone,
-  ArrowRight,
   Navigation2,
 } from 'lucide-react';
+import { translatePortalText, translateStatus } from '../../i18n/portal';
 
 // Helper to format distance from user's home
-const formatDistance = (km: number): { label: string; colorClass: string } => {
-  if (km < 20) return { label: `${km.toFixed(1)} km away`, colorClass: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
-  if (km < 500) return { label: `${Math.round(km)} km away`, colorClass: 'text-amber-700 bg-amber-50 border-amber-200' };
-  return { label: `${Math.round(km)} km away`, colorClass: 'text-rose-700 bg-rose-50 border-rose-200' };
+const formatDistance = (km: number, language: 'en' | 'ur' | 'ur-roman'): { label: string; colorClass: string } => {
+  const distance = km < 20 ? km.toFixed(1) : Math.round(km);
+  return {
+    label: language === 'ur' ? `${distance} کلومیٹر دور` : `${distance} km away`,
+    colorClass: km < 20
+      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+      : km < 500
+        ? 'text-amber-700 bg-amber-50 border-amber-200'
+        : 'text-rose-700 bg-rose-50 border-rose-200',
+  };
 };
 
 interface TechniciansViewProps {
   onSelectTechnicianForService: (tech: Technician) => void;
+  initialBrandFilter?: string;
+  initialVerifiedOnly?: boolean;
 }
 
 export const TechniciansView: React.FC<TechniciansViewProps> = ({
   onSelectTechnicianForService,
+  initialBrandFilter = 'All',
+  initialVerifiedOnly = false,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { technicians } = useMaintenance();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedArea, setSelectedArea] = useState('All');
-  const [selectedBrand, setSelectedBrand] = useState('All');
+  const [selectedBrand, setSelectedBrand] = useState(initialBrandFilter);
   const [selectedAvailability, setSelectedAvailability] = useState('All');
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(initialVerifiedOnly);
   const [activeProfileModal, setActiveProfileModal] = useState<Technician | null>(null);
+
+  useEffect(() => {
+    setSelectedBrand(initialBrandFilter);
+    setVerifiedOnly(initialVerifiedOnly);
+  }, [initialBrandFilter, initialVerifiedOnly]);
 
   // Filter technicians
   const filteredTechnicians = technicians.filter((tech) => {
@@ -71,6 +79,10 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
         </p>
       </div>
 
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950" role="note">
+        {translatePortalText(language, 'Technician profiles shown here are sample records stored in this browser, not a live service directory.')}
+      </p>
+
       {/* Filter and Search Bar */}
       <div className="solar-card p-4 space-y-3">
         {/* Search Input */}
@@ -98,10 +110,10 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
               className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium"
             >
               <option value="All">{t.technicians.allAreas}</option>
-              <option value="Lahore">Lahore</option>
-              <option value="Karachi">Karachi</option>
-              <option value="Islamabad">Islamabad / Rawalpindi</option>
-              <option value="Multan">Multan & South Punjab</option>
+              <option value="Lahore">{translatePortalText(language, 'Lahore')}</option>
+              <option value="Karachi">{translatePortalText(language, 'Karachi')}</option>
+              <option value="Islamabad">{translatePortalText(language, 'Islamabad / Rawalpindi')}</option>
+              <option value="Multan">{translatePortalText(language, 'Multan & South Punjab')}</option>
             </select>
           </div>
 
@@ -122,6 +134,8 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
               <option value="GoodWe">GoodWe</option>
               <option value="Sungrow">Sungrow</option>
               <option value="Inverex">Inverex</option>
+              <option value="Knox">Knox</option>
+              <option value="Fronius">Fronius</option>
             </select>
           </div>
 
@@ -136,9 +150,9 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
               className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium"
             >
               <option value="All">{t.technicians.allAvailability}</option>
-              <option value="Available Today">Available Today</option>
-              <option value="Next Available: Tomorrow">Next Available: Tomorrow</option>
-              <option value="Booked This Week">Booked This Week</option>
+              <option value="Available Today">{translateStatus(language, 'Available Today')}</option>
+              <option value="Next Available: Tomorrow">{translateStatus(language, 'Next Available: Tomorrow')}</option>
+              <option value="Booked This Week">{translateStatus(language, 'Booked This Week')}</option>
             </select>
           </div>
 
@@ -210,11 +224,11 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
 
               {/* Distance from home */}
               {(() => {
-                const dist = formatDistance(tech.distanceKm);
+                const dist = formatDistance(tech.distanceKm, language);
                 return (
                   <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold mb-3 ${dist.colorClass}`}>
                     <Navigation2 className="w-3 h-3" />
-                    {dist.label} from your home
+                    {language === 'ur' ? `${dist.label}، آپ کے مقام سے` : `${dist.label} ${translatePortalText(language, 'from your home')}`}
                   </div>
                 );
               })()}
@@ -222,7 +236,7 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
               {/* Supported Brands */}
               <div className="mb-3">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                  Supported Inverters
+                  {translatePortalText(language, 'Supported Inverters')}
                 </span>
                 <div className="flex flex-wrap gap-1">
                   {tech.supportedInverters.slice(0, 4).map((b) => (
@@ -243,7 +257,7 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
 
               {/* Availability status */}
               <div className="flex items-center justify-between text-xs mb-4">
-                <span className="text-slate-500">Availability:</span>
+                <span className="text-slate-500">{translatePortalText(language, 'Availability:')}</span>
                 <span
                   className={`font-semibold ${
                     tech.availability === 'Available Today'
@@ -253,7 +267,7 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
                       : 'text-slate-500'
                   }`}
                 >
-                  {tech.availability}
+                  {translateStatus(language, tech.availability)}
                 </span>
               </div>
             </div>
@@ -292,7 +306,7 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
                     <h2 className="text-lg font-bold">{activeProfileModal.name}</h2>
                     {activeProfileModal.isVerified && (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[10px] font-bold border border-emerald-300/30">
-                        Verified Partner
+                        {translatePortalText(language, 'Verified Partner')}
                       </span>
                     )}
                   </div>
@@ -303,7 +317,9 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
                   </p>
                   <p className="text-[11px] text-emerald-300 flex items-center gap-1 mt-0.5">
                     <Navigation2 className="w-3 h-3" />
-                    <span>{formatDistance(activeProfileModal.distanceKm).label} from your home</span>
+                    <span>{language === 'ur'
+                      ? `${formatDistance(activeProfileModal.distanceKm, language).label}، آپ کے مقام سے`
+                      : `${formatDistance(activeProfileModal.distanceKm, language).label} ${translatePortalText(language, 'from your home')}`}</span>
                   </p>
                 </div>
               </div>
@@ -319,15 +335,15 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
               {/* Stats Bar */}
               <div className="grid grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
                 <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Rating</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{translatePortalText(language, 'Rating')}</span>
                   <span className="text-base font-extrabold text-amber-600">★ {activeProfileModal.rating}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Experience</span>
-                  <span className="text-base font-extrabold text-slate-800">{activeProfileModal.experienceYears} Years</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{translatePortalText(language, 'Experience')}</span>
+                  <span className="text-base font-extrabold text-slate-800">{activeProfileModal.experienceYears} {translatePortalText(language, 'Years')}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Jobs Done</span>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">{translatePortalText(language, 'Jobs Done')}</span>
                   <span className="text-base font-extrabold text-emerald-700">{activeProfileModal.completedJobsCount}+</span>
                 </div>
               </div>
@@ -366,11 +382,11 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
               {/* Rate & Availability */}
               <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 flex items-center justify-between">
                 <div>
-                  <span className="text-slate-500 block text-[11px]">Estimated On-site Inspection Fee:</span>
+                  <span className="text-slate-500 block text-[11px]">{translatePortalText(language, 'Estimated On-site Inspection Fee:')}</span>
                   <span className="text-sm font-extrabold text-emerald-900">PKR {activeProfileModal.hourlyRatePkr.toLocaleString()}</span>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-white text-emerald-800 font-bold border border-emerald-300">
-                  {activeProfileModal.availability}
+                  {translateStatus(language, activeProfileModal.availability)}
                 </span>
               </div>
             </div>
@@ -380,7 +396,7 @@ export const TechniciansView: React.FC<TechniciansViewProps> = ({
                 onClick={() => setActiveProfileModal(null)}
                 className="px-4 py-2 rounded-xl text-slate-600 font-bold hover:bg-slate-200"
               >
-                Close
+                {translatePortalText(language, 'Close')}
               </button>
               <button
                 onClick={() => {

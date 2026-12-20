@@ -125,7 +125,9 @@ export const SolarSetupScreen: React.FC = () => {
         inverterModel: inverterModel.trim(),
         installationDate,
         connectionMethod: 'Not connected',
-        connectionStatus: 'unavailable',
+        connectionStatus: 'demo',
+        latitude: 31.4697,
+        longitude: 74.4428,
         panelCount: Number(panelCount) || 0,
         panelType,
         batteryCapacityKwh: batteryType !== 'none' ? Number(batteryCapacityKwh) || 0 : 0,
@@ -164,9 +166,9 @@ export const SolarSetupScreen: React.FC = () => {
               </h1>
               <p className="text-xs text-emerald-100 mt-0.5">
                 {msg(
-                  'Add your system details to create a simple demo system.',
-                  'سادہ ڈیمو سسٹم بنانے کے لیے اپنی سسٹم کی تفصیلات درج کریں۔',
-                  'Simple demo system banane ke liye apni system details darj karein.'
+                  'Add your solar system details to get started.',
+                  'شروع کرنے کے لیے اپنے سولر سسٹم کی تفصیلات درج کریں۔',
+                  'Shuru karne ke liye apne solar system ki tafseel darj karein.'
                 )}
               </p>
             </div>
@@ -377,7 +379,7 @@ export const SolarSetupScreen: React.FC = () => {
             >
               <CheckCircle2 className="w-5 h-5 text-amber-300" />
               <span>
-                {msg('Save System & Launch Dashboard', 'سسٹم محفوظ کریں اور ڈیش بورڈ کھولیں', 'Save System & Launch Dashboard')}
+                {msg('Save Solar System', 'سولر سسٹم محفوظ کریں', 'Solar system save karein')}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>
