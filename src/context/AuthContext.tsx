@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User, Language } from '../types';
+import { User } from '../types';
 import { authApi } from '../services/api';
 
 export type AuthScreen = 'login' | 'signup' | 'verify' | 'create-password' | 'forgot-password' | 'forgot-verify' | 'forgot-reset';
@@ -16,11 +16,11 @@ interface AuthContextType {
   verifyEmailCode: (code: string) => Promise<{ success: boolean; message?: string }>;
   completeRegistration: (password: string, name?: string) => Promise<{ success: boolean; message?: string }>;
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string; errorCode?: string }>;
+  loginWithGoogle: (credential: string) => Promise<{ success: boolean; message?: string; errorCode?: string }>;
   logout: () => void;
   startForgotPassword: (email: string) => Promise<{ success: boolean; message?: string; errorCode?: string; mailDelivered?: boolean }>;
   verifyForgotCode: (code: string) => Promise<{ success: boolean; message?: string }>;
   resetPassword: (password: string) => Promise<{ success: boolean; message?: string }>;
-  updateUserProfile: (name: string, preferredLang?: Language) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -112,6 +112,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: false, errorCode: res.errorCode, message: res.message || 'Login failed.' };
   };
 
+  const loginWithGoogle = async (credential: string) => {
+    const res = await authApi.loginWithGoogle(credential);
+    if (res.success && res.user) {
+      if (res.token) sessionStorage.setItem(ACCESS_TOKEN_KEY, res.token);
+      setCurrentUser(res.user);
+      setIsEmailVerified(false);
+      setPendingEmail('');
+      return { success: true, message: res.message };
+    }
+    return { success: false, errorCode: res.errorCode, message: res.message || 'Google sign-in failed.' };
+  };
+
   const logout = () => {
     void authApi.logout();
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
@@ -160,16 +172,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: false, message: res.message || 'Password reset failed.' };
   };
 
-  const updateUserProfile = (name: string, preferredLang?: Language) => {
-    if (!currentUser) return;
-    const updated = {
-      ...currentUser,
-      name,
-      preferredLanguage: preferredLang || currentUser.preferredLanguage,
-    };
-    setCurrentUser(updated);
-  };
-
   return (
     <AuthContext.Provider
       value={{
@@ -184,11 +186,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         verifyEmailCode,
         completeRegistration,
         login,
+        loginWithGoogle,
         logout,
         startForgotPassword,
         verifyForgotCode,
         resetPassword,
-        updateUserProfile,
       }}
     >
       {children}

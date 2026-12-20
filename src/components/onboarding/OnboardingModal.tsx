@@ -20,8 +20,11 @@ interface OnboardingModalProps {
 }
 
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClose }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addSolarSystem } = useSolar();
+  const msg = (en: string, ur: string, roman: string) => (
+    language === 'ur' ? ur : language === 'ur-roman' ? roman : en
+  );
 
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
@@ -31,6 +34,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
   const [installationDate, setInstallationDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [panelCount, setPanelCount] = useState('18');
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   if (!isOpen) return null;
 
@@ -46,11 +50,17 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
         inverterModel: inverterModel.trim(),
         installationDate,
         connectionMethod: 'Not connected',
-        connectionStatus: 'unavailable',
+        connectionStatus: 'demo',
+        latitude: 31.4697,
+        longitude: 74.4428,
         panelCount: Number(panelCount) || 0,
         panelType: '',
       });
-      onClose();
+      setSuccessMessage(msg(
+        'Your solar system has been saved.',
+        'آپ کا سولر سسٹم محفوظ ہو گیا ہے۔',
+        'Apka solar system save ho gaya hai.'
+      ));
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Could not save this solar system.');
     }
@@ -81,6 +91,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
             <X className="w-5 h-5" />
           </button>
         </div>
+        {successMessage && <p role="status" className="mx-6 mt-4 rounded-lg bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{successMessage}</p>}
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
@@ -215,11 +226,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
             </button>
 
             <button
-              type="submit"
-              disabled={!name.trim() || !location.trim() || !Number.isFinite(Number(capacityKw)) || Number(capacityKw) <= 0}
+              type={successMessage ? 'button' : 'submit'}
+              onClick={successMessage ? onClose : undefined}
+              disabled={!successMessage && (!name.trim() || !location.trim() || !Number.isFinite(Number(capacityKw)) || Number(capacityKw) <= 0)}
               className="py-2.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-700/20 transition-all"
             >
-              {t.onboarding.saveAndStart}
+              {successMessage ? 'Done' : t.onboarding.saveAndStart}
             </button>
           </div>
         </form>

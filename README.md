@@ -43,6 +43,12 @@ System me **Nodemailer** integrated hai jo user ke Gmail account par **6-digit s
    ```
 5. *Note:* Agar `.env` me Gmail password na dala gaya ho, to system development ke liye terminal log me code dikhata hai, lekin **frontend par code kabhi display nahi hota**.
 
+## SQL database, Google sign-in, and Solar Assistant
+
+- The backend uses SQLite tables for users, verification codes, solar systems, service requests, and service-request status history. On first startup, existing `server/data/solarcare_db.json` records are imported into `server/data/solarcare.sqlite`; the JSON file is kept unchanged as a migration source. SQLite is provided by Node.js, so use Node.js 22.5 or later.
+- Google sign-in and sign-up use Google Identity Services. Create a Google OAuth 2.0 Web client, add its client ID to `GOOGLE_CLIENT_ID` in `.env`, and authorize the exact app origins in Google Cloud Console. The backend verifies each Google identity token and creates or links a verified account; no Google client secret is needed for this flow.
+- The Solar Assistant can use the local solar knowledge base without external credentials. To enable open-ended AI answers, set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` in `.env`. When enabled, only the user's question and selected language are sent to OpenAI; account and solar-system records are not included. High-voltage and emergency safety responses remain restricted.
+
 ---
 
 ## 🛡️ Authentication & Verification Flow (Sign Up, Login, Forgot Password)
@@ -69,13 +75,27 @@ System me **Nodemailer** integrated hai jo user ke Gmail account par **6-digit s
 
 ## Solar system setup and monitoring
 
-System name, location, and capacity are required. Saving setup does not mark a system connected or create telemetry. Current production cards remain empty until a successful provider response; historical charts and diagnostics remain unavailable until dated provider history is supported.
+System name, location, and capacity are used to register each solar system. Historical production charts still require dated readings; approved webhook connections provide current inverter telemetry and weather-first diagnostics.
 
-Authenticated dashboards and registered-system cards show current weather and a five-day local forecast from Open-Meteo's free geocoding and forecast APIs. Weather requests use the required system location and show loading or unavailable states instead of estimated conditions.
+Authenticated dashboards and registered-system cards show current weather and a five-day local forecast from Open-Meteo's free geocoding and forecast APIs. The live diagnostic pipeline uses the system's saved coordinates and does not invent weather values when its upstream request fails.
 
 ### Administrator access
 
 Administrator access is restricted server-side to `admin@solarcare.com`. No other account email receives the administrator role or administrator-only fleet/provider-linking permissions.
+
+### Admin-approved live telemetry and diagnostics
+
+- Each system stores latitude/longitude (default Lahore coordinates when omitted), connection status, inverter serial, submitted connection token, generated webhook key, and latest live telemetry in the active SQLite database (`extra_json` preserves the fields across restarts). Existing `unavailable` records are migrated to `demo`.
+- Customers submit a connection request from **My Solar Systems**. Administrators review the request in **Connection Approvals**; approval generates a per-system `sc_live_...` key. The pending queue and system fleet endpoints require administrator authentication. Normal customer system responses omit the submitted API token.
+- Approved devices send JSON to `POST /api/telemetry/ingest` with `systemId`, `ingestWebhookKey`, `acPowerWatts`, `dcVoltage`, `mppt1Watts`, and `mppt2Watts`. The key is a secret: do not publish it or commit it. The endpoint rejects unapproved systems, invalid keys, and malformed readings. Open-Meteo current radiation/cloud readings are cached by coordinate pair for 10 minutes; when weather cannot be fetched, ingestion returns `503` without persisting an unevaluated reading.
+- Diagnostics check low light first, then classify low output against cloud cover/irradiance, and only then report a clear-sky hardware fault. Weather-limited output does not show a technician dispatch action. Current readings poll every five seconds for connected customer systems; pending approvals refresh less frequently. The API does not provide historical energy series, so existing production-history charts remain unavailable for webhook-only systems.
+- **Cloud API Token** submissions are stored for administrator review; this pipeline does not implement automatic polling adapters for every listed inverter manufacturer. Live readings currently enter through the approved webhook endpoint. Do not treat an unimplemented vendor API as connected.
+- After approval, run the root simulator against the local server:
+  ```sh
+  node simulate_inverter.js <systemId> <webhookKey> normal
+  node simulate_inverter.js <systemId> <webhookKey> drop
+  ```
+  It sends an immediate sample and repeats every five seconds until stopped with Ctrl+C. `drop` readings are classified using the real current weather response, so the result varies with irradiance and cloud cover.
 
 ### Huawei FusionSolar setup
 
@@ -110,18 +130,23 @@ Solar performance/
 ├── .env                        # Gmail SMTP & server configuration
 ├── .env.example                # Configuration template
 ├── package.json                # Project dependencies & npm scripts
+├── simulate_inverter.js       # Local webhook telemetry simulator
 ├── index.html                  # Main HTML entry point
 │
 ├── server/                     # Backend API & Database Engine
 │   ├── index.js                # Express REST API endpoints & route handlers
 │   ├── mailer.js               # Nodemailer email dispatch service
-│   ├── db.js                   # JSON-based database engine
+│   ├── database.js             # SQLite database adapter and legacy-data importer
+│   ├── schema.sql              # Relational SQLite schema
 │   ├── auth.js                 # Server-issued sessions and access control
+│   ├── inverterRoutes.js        # Admin approvals and signed telemetry ingestion
+│   ├── weatherDiagnostics.js   # Cached Open-Meteo weather and diagnostics
 │   ├── fusionsolar.js          # Server-only Huawei Northbound API adapter
 │   ├── aiBrain.js              # Multilingual Solar AI chatbot brain
 │   ├── test/                   # Focused auth and provider tests
 │   └── data/
-│       └── solarcare_db.json   # Persistent database file
+│       ├── solarcare.sqlite    # Persistent SQLite database
+│       └── solarcare_db.json   # One-time legacy migration source
 │
 └── src/                        # Frontend React + TypeScript application
     ├── components/

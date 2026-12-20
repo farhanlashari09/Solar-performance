@@ -11,7 +11,23 @@ export interface User {
   role?: 'admin' | 'customer';
 }
 
-export type ConnectionStatus = 'connected' | 'unavailable';
+export type ConnectionStatus = 'demo' | 'pending_approval' | 'connected' | 'rejected';
+
+export type LiveDiagnosticStatus = 'Normal' | 'Weather Limited' | 'Hardware Fault' | 'Standby';
+
+export interface LiveTelemetry {
+  hasReceivedReading?: boolean;
+  acPowerWatts: number;
+  dcVoltage: number;
+  mppt1Watts: number;
+  mppt2Watts: number;
+  irradianceWm2: number;
+  cloudCoverPct: number;
+  weatherCondition: string;
+  diagnosticStatus: LiveDiagnosticStatus;
+  diagnosticMessage: string;
+  lastUpdated: string;
+}
 
 export interface SolarTelemetry {
   source: 'Huawei FusionSolar';
@@ -19,6 +35,7 @@ export interface SolarTelemetry {
   activePowerKw?: number;
   dailyEnergyKwh?: number;
   totalEnergyKwh?: number;
+  batterySoc?: number | null;
 }
 
 export interface SolarSystem {
@@ -28,6 +45,13 @@ export interface SolarSystem {
   capacityKw: number;
   inverterBrand: string;
   inverterModel: string;
+  inverterSerial?: string;
+  apiKeyOrToken?: string;
+  ingestWebhookKey?: string;
+  latitude: number;
+  longitude: number;
+  adminRejectionReason?: string;
+  liveTelemetry?: LiveTelemetry;
   installationDate: string;
   connectionMethod: string;
   connectionStatus: ConnectionStatus;
@@ -57,6 +81,7 @@ export interface DailyProduction {
   peakSunHours: number;
   status: 'normal' | 'attention' | 'issue' | 'insufficient';
   isMissingData?: boolean;
+  isEstimated?: boolean;
 }
 
 export interface MonthlyProduction {

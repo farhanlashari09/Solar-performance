@@ -67,7 +67,9 @@ export const useSolarWeather = (location: string) => {
   const [retryToken, setRetryToken] = useState(0);
 
   const retry = useCallback(() => {
-    setState({ location: normalizedLocation, status: 'loading', data: null });
+    setState((current) => current.location === normalizedLocation && current.status === 'live'
+      ? current
+      : { location: normalizedLocation, status: 'loading', data: null });
     setRetryToken((token) => token + 1);
   }, [normalizedLocation]);
 

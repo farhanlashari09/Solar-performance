@@ -243,10 +243,6 @@ export const ur = {
     timelineInProgress: 'کام جاری ہے',
     timelineCompleted: 'مکمل ہو گیا',
     currentStage: 'موجودہ مرحلہ',
-    demoControlsNotice: 'سروس درخواستوں کی مثالیں صرف وضاحتی ہیں اور ٹیکنیشن نہیں بھیجتیں۔',
-    simulateAccept: 'ٹیکنیشن نے قبول کیا',
-    simulateStart: 'کام شروع کیا گیا',
-    simulateComplete: 'رپورٹ کے ساتھ مکمل کریں',
 
     // History
     serviceDate: 'سروس کی تاریخ',

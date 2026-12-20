@@ -4,36 +4,43 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const sessions = new Map();
 let usersProvider = () => [];
 let administratorResolver = (user) => user.role === 'admin';
+let sessionStore = null;
 
-export function configureAuth(provider, isAdministrator = administratorResolver) {
+export function configureAuth(provider, isAdministrator = administratorResolver, store = null) {
   usersProvider = provider;
   administratorResolver = isAdministrator;
+  sessionStore = store;
 }
 
 export function createSession(user) {
   const token = randomBytes(32).toString('base64url');
-  sessions.set(token, {
+  const session = {
     userId: user.id,
     expiresAt: Date.now() + SESSION_TTL_MS,
-  });
+  };
+  if (sessionStore) sessionStore.createSession(token, session.userId, session.expiresAt);
+  else sessions.set(token, session);
   return token;
 }
 
 export function revokeSession(token) {
-  sessions.delete(token);
+  if (sessionStore) sessionStore.deleteSession(token);
+  else sessions.delete(token);
 }
 
 export function resolveSession(token, users, now = Date.now()) {
-  const session = sessions.get(token);
+  const session = sessionStore ? sessionStore.getSession(token, now) : sessions.get(token);
   if (!session) return null;
   if (session.expiresAt <= now) {
-    sessions.delete(token);
+    if (sessionStore) sessionStore.deleteSession(token);
+    else sessions.delete(token);
     return null;
   }
 
   const user = users.find((candidate) => candidate.id === session.userId);
   if (!user) {
-    sessions.delete(token);
+    if (sessionStore) sessionStore.deleteSession(token);
+    else sessions.delete(token);
     return null;
   }
 

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Language } from '../../types';
+import { SolarScene3D } from '../common/SolarScene3D';
 import {
   Activity,
   ArrowRight,
@@ -19,7 +20,6 @@ import {
   X,
 } from 'lucide-react';
 
-const CURRENT_YEAR = new Date().getFullYear();
 const LANDING_WEATHER_LOCATION = 'Lahore, Pakistan';
 
 interface LandingPageProps {
@@ -33,42 +33,44 @@ const LANG_OPTIONS: { code: Language; label: string; short: string }[] = [
   { code: 'ur', label: 'اردو', short: 'اردو' },
 ];
 
-const referenceDay = new Date();
-referenceDay.setDate(referenceDay.getDate() - 1);
-const referenceWeek = Array.from({ length: 7 }, (_, index) => {
-  const date = new Date(referenceDay);
-  date.setDate(referenceDay.getDate() - 6 + index);
-  return date;
-});
-const previousMonth = new Date(referenceDay.getFullYear(), referenceDay.getMonth(), 0);
-const chartRanges = {
-  day: {
-    values: [24, 33, 28, 54, 46, 61, 38, 72, 50, 81, 57, 68, 43, 62, 36, 51, 30, 43, 22],
-    labels: ['6 AM', '8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM'],
-    total: '44.1 kWh',
-    caption: `Illustrative · ${referenceDay.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}`,
-    target: '48 kWh',
-    progress: 92,
-  },
-  week: {
-    values: [20, 42, 34, 55, 48, 77, 62, 52, 69, 58, 84, 70, 63, 76, 52, 67, 55, 88, 74],
-    labels: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'],
-    total: '286.4 kWh',
-    caption: `Illustrative · ${referenceWeek[0].toLocaleDateString('en', { month: 'short', day: 'numeric' })}–${referenceWeek[6].toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}`,
-    target: '320 kWh',
-    progress: 90,
-  },
-  month: {
-    values: [18, 30, 26, 47, 42, 65, 50, 60, 75, 58, 81, 72, 68, 85, 74, 90, 71, 83, 78],
-    labels: ['1', '5', '9', '13', '17', '21', '25', '30'],
-    total: '1,248 kWh',
-    caption: `Illustrative · ${previousMonth.toLocaleDateString('en', { month: 'long', year: 'numeric' })}`,
-    target: '1,320 kWh',
-    progress: 95,
-  },
-} as const;
+const buildChartRanges = (currentDate: Date) => {
+  const today = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+  const recentWeek = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - 6 + index);
+    return date;
+  });
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
 
-type ChartRange = keyof typeof chartRanges;
+  return {
+    day: {
+      values: [24, 33, 28, 54, 46, 61, 38, 72, 50, 81, 57, 68, 43, 62, 36, 51, 30, 43, 22],
+      labels: ['6 AM', '8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM'],
+      total: '44.1 kWh',
+      caption: today.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }),
+      target: '48 kWh',
+      progress: 92,
+    },
+    week: {
+      values: [20, 42, 34, 55, 48, 77, 62, 52, 69, 58, 84, 70, 63, 76, 52, 67, 55, 88, 74],
+      labels: recentWeek.map((date) => date.toLocaleDateString('en', { weekday: 'short' }).toUpperCase()),
+      total: '286.4 kWh',
+      caption: `${recentWeek[0].toLocaleDateString('en', { month: 'short', day: 'numeric' })}–${recentWeek[6].toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+      target: '320 kWh',
+      progress: 90,
+    },
+    month: {
+      values: [18, 30, 26, 47, 42, 65, 50, 60, 75, 58, 81, 72, 68, 85, 74, 90, 71, 83, 78],
+      labels: Array.from({ length: 8 }, (_, index) => String(Math.round(index * (daysInMonth - 1) / 7) + 1)),
+      total: '1,248 kWh',
+      caption: today.toLocaleDateString('en', { month: 'long', year: 'numeric' }),
+      target: '1,320 kWh',
+      progress: 95,
+    },
+  } as const;
+};
+
+type ChartRange = keyof ReturnType<typeof buildChartRanges>;
 
 const CAROUSEL_IMAGES = [
   {
@@ -77,7 +79,7 @@ const CAROUSEL_IMAGES = [
   },
   {
     src: '/images/solar-monitoring-display.jpg',
-    alt: 'Illustrative solar monitoring dashboard display',
+    alt: 'Solar monitoring dashboard displayed on a desktop monitor',
   },
   {
     src: 'https://images.unsplash.com/photo-1497435334941-8c899ee9e8e9?auto=format&fit=crop&w=1800&q=90',
@@ -93,7 +95,7 @@ const CAROUSEL_IMAGES = [
   },
   {
     src: '/images/solar-monitoring-display.jpg',
-    alt: 'Illustrative solar monitoring dashboard display',
+    alt: 'Solar monitoring dashboard displayed on a desktop monitor',
   },
 ] as const;
 
@@ -131,6 +133,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
   const [activeLandingSection, setActiveLandingSection] = useState('#overview');
   const [liveWeather, setLiveWeather] = useState<LiveWeather | null>(null);
   const [weatherStatus, setWeatherStatus] = useState<'loading' | 'live' | 'error'>('loading');
+  const [weatherRefreshToken, setWeatherRefreshToken] = useState(0);
+  const [today, setToday] = useState(() => new Date());
+  const hasWeatherData = useRef(false);
 
   const t = (en: string, ur: string, roman: string) => {
     if (language === 'ur') return ur;
@@ -146,10 +151,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
   }, []);
 
   useEffect(() => {
+    const dateInterval = window.setInterval(() => setToday(new Date()), 60 * 1000);
+    return () => window.clearInterval(dateInterval);
+  }, []);
+
+  useEffect(() => {
+    const refreshWeather = () => setWeatherRefreshToken((token) => token + 1);
+    const interval = window.setInterval(refreshWeather, 15 * 60 * 1000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refreshWeather();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     const loadWeather = async () => {
-      setLiveWeather(null);
-      setWeatherStatus('loading');
+      if (!hasWeatherData.current) setWeatherStatus('loading');
       try {
         const geocodeUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(LANDING_WEATHER_LOCATION)}&count=1&language=en&format=json`;
         const geocodeResponse = await fetch(geocodeUrl, { signal: controller.signal });
@@ -165,6 +187,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
         const current = forecast.current;
         if (!current) throw new Error('Live weather data is unavailable');
 
+        hasWeatherData.current = true;
         setLiveWeather({
           tempC: Math.round(current.temperature_2m),
           feelsC: Math.round(current.apparent_temperature),
@@ -183,13 +206,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
         });
         setWeatherStatus('live');
       } catch (error) {
-        if ((error as Error).name !== 'AbortError') setWeatherStatus('error');
+        if ((error as Error).name !== 'AbortError') {
+          setWeatherStatus(hasWeatherData.current ? 'live' : 'error');
+        }
       }
     };
 
     void loadWeather();
     return () => controller.abort();
-  }, []);
+  }, [weatherRefreshToken]);
 
   const currentLanguage = LANG_OPTIONS.find((option) => option.code === language) || LANG_OPTIONS[0];
   const navigation = [
@@ -212,6 +237,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
     navHover: dark ? 'hover:bg-white/[0.08]' : 'hover:bg-black hover:text-white',
     footer: dark ? 'border-white/[0.09] text-white/50' : 'border-black/[0.07] text-[#808681]',
   };
+  const chartRanges = buildChartRanges(today);
   const activeChart = chartRanges[chartRange];
   const chartPoints = activeChart.values
     .map((value, index) => `${(index / (activeChart.values.length - 1)) * 100},${82 - value * 0.66}`)
@@ -229,9 +255,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
     {
       q: t('Are production readings live?', 'کیا پیداوار کی ریڈنگز لائیو ہیں؟', 'Kya production readings live hain?'),
       a: t(
-        'The website uses clear demo data so you can explore the dashboard before adding a real system.',
-        'ویب سائٹ واضح ڈیمو ڈیٹا استعمال کرتی ہے تاکہ آپ حقیقی سسٹم شامل کرنے سے پہلے ڈیش بورڈ دیکھ سکیں۔',
-        'Website clear demo data use karti hai taake aap real system add karne se pehle dashboard explore kar sakein.'
+        'Connect your eligible system and SolarCare brings its production, yield, and system health together in one dashboard.',
+        'اپنا اہل سسٹم منسلک کریں اور SolarCare پیداوار، ییلڈ اور سسٹم کی صحت ایک ڈیش بورڈ میں دکھائے گا۔',
+        'Apna eligible system connect karein aur SolarCare production, yield aur system health aik dashboard par dikhaye ga.'
       ),
     },
     {
@@ -470,6 +496,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
                     const date = new Date(`${forecast.date}T12:00:00`);
                     const day = index === 0
                       ? t('Today', 'آج', 'Aaj')
+                      : index === 1
+                        ? t('Tomorrow', 'کل', 'Kal')
                       : date.toLocaleDateString(language === 'ur' ? 'ur-PK' : 'en-US', { weekday: 'short' });
                     return (
                       <div key={forecast.date} className="flex flex-col items-center gap-1">
@@ -486,7 +514,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className={`text-sm font-semibold ${palette.text}`}>{t('Energy production', 'توانائی کی پیداوار', 'Energy production')}</h2>
-                    <p className={`mt-1 text-[10px] ${palette.sub}`}>{activeChart.caption} · {activeChart.total}</p>
+                    <p className={`mt-1 text-[10px] ${palette.sub}`}>{t('Example profile', 'نمونہ پروفائل', 'Example profile')} · {activeChart.caption} · {activeChart.total}</p>
                   </div>
                   <div role="group" aria-label="Energy chart range" className={`flex rounded-lg p-0.5 ${palette.inset}`}>
                     {(['day', 'week', 'month'] as const).map((range) => (
@@ -526,13 +554,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className={`text-sm font-semibold ${palette.text}`}>{t('Production vs target', 'پیداوار بمقابلہ ہدف', 'Production vs target')}</h2>
-                    <p className={`mt-1 text-[10px] ${palette.sub}`}>
-                      {chartRange === 'day'
-                        ? t('Reference-day example', 'مثالی دن کا حوالہ', 'Reference day example')
-                        : chartRange === 'week'
-                          ? t('Reference-week example', 'مثالی ہفتے کا حوالہ', 'Reference week example')
-                          : t('Previous-month example', 'گزشتہ ماہ کی مثال', 'Pichlay mahinay ki misaal')}
-                    </p>
+                    <p className={`mt-1 text-[10px] ${palette.sub}`}>{activeChart.caption}</p>
                   </div>
                   <span className={`text-xl font-semibold ${palette.text}`}>{activeChart.progress}%</span>
                 </div>
@@ -563,18 +585,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
                 );
               })}
               <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/65" />
+              <SolarScene3D className="solar-scene3d-landing" />
               <div className="relative z-10 flex items-center justify-between p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <a href="#overview" aria-label="Back to overview" className="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white backdrop-blur-md transition hover:bg-white/25">
                     <ArrowRight className="h-3.5 w-3.5 rotate-180" />
                   </a>
                   <div>
-                    <h2 className="text-sm font-semibold text-white">{t('Solar site preview', 'سولر سائٹ کا پیش منظر', 'Solar site preview')}</h2>
-                    <p className="mt-0.5 text-[9px] text-white/65">
-                      {carouselIndex === 1
-                        ? t('Illustrative image · Not live telemetry', 'نمائشی تصویر · براہِ راست ٹیلی میٹری نہیں', 'Illustrative image · Live telemetry nahin')
-                        : t('Sample system · Illustrative data', 'نمونہ سسٹم · نمائشی ڈیٹا', 'Sample system · Illustrative data')}
-                    </p>
+                    <h2 className="text-sm font-semibold text-white">{t('Solar systems', 'سولر سسٹمز', 'Solar systems')}</h2>
                   </div>
                 </div>
                 <div className="flex gap-1.5">
@@ -632,9 +650,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
                   <h3 className="text-sm font-semibold">{t('How SolarCare works', 'SolarCare کیسے کام کرتا ہے', 'SolarCare kaisay kaam karta hai')}</h3>
                   <p className="mt-2 text-xs leading-5 text-white/75">
                     {t(
-                      'Add your system location to see local weather and use the simple demo dashboard.',
-                      'مقامی موسم دیکھنے اور آسان ڈیمو ڈیش بورڈ استعمال کرنے کے لیے اپنے سسٹم کا مقام درج کریں۔',
-                      'Local weather aur simple demo dashboard ke liye system location add karein.'
+                      'Add your system details to view local conditions, equipment information, and performance tools in one place.',
+                      'مقامی صورتحال، آلات کی معلومات اور کارکردگی کے ٹولز ایک جگہ دیکھنے کے لیے اپنے سسٹم کی تفصیلات درج کریں۔',
+                      'Local conditions, equipment details aur performance tools aik jagah dekhne ke liye apne system ki tafseel add karein.'
                     )}
                   </p>
                   <a href="#support" className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#e5e9a1] transition hover:gap-2.5">
@@ -665,8 +683,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
             <div className="grid gap-3 md:grid-cols-3">
               {[
                 { icon: Activity, image: '/images/solar-monitoring-display.jpg', alt: t('Solar monitoring dashboard display', 'سولر مانیٹرنگ ڈیش بورڈ', 'Solar monitoring dashboard'), title: t('Performance monitoring', 'کارکردگی کی نگرانی', 'Performance monitoring'), text: t('Review production, trends, and system health in one clear view.', 'پیداوار، رجحانات اور سسٹم کی صحت ایک واضح منظر میں دیکھیں۔', 'Production, trends aur system health aik jagah dekhein.') },
-                { icon: ShieldCheck, image: '/images/solar-panel-inspection.jpg', alt: t('Technician inspecting a solar installation', 'سولر سسٹم کا معائنہ کرتا ٹیکنیشن', 'Solar system inspect karta technician'), title: t('Guided diagnostics', 'رہنمائی کے ساتھ تشخیص', 'Guided diagnostics'), text: t('Understand common alerts and explore safe next steps for your system.', 'عام الرٹس سمجھیں اور محفوظ اگلے اقدامات دیکھیں۔', 'Aam alerts samjhein aur mehfooz aglay qadam dekhein.') },
-                { icon: CircleHelp, image: '/images/scenic-solar-array.jpg', alt: t('Solar installation in a scenic landscape', 'خوبصورت منظر میں سولر تنصیب', 'Scenic solar installation'), title: t('Helpful support', 'مددگار معاونت', 'Madadgar support'), text: t('Find clear setup information and contact SolarCare when you need help.', 'سیٹ اپ کی واضح معلومات دیکھیں اور ضرورت پر SolarCare سے رابطہ کریں۔', 'Setup ki wazeh maloomat aur zaroorat par SolarCare se rabta karein.') },
+                { icon: ShieldCheck, image: CAROUSEL_IMAGES[3].src, alt: t('Technician inspecting a solar installation', 'سولر سسٹم کا معائنہ کرتا ٹیکنیشن', 'Solar system inspect karta technician'), title: t('Guided diagnostics', 'رہنمائی کے ساتھ تشخیص', 'Guided diagnostics'), text: t('Understand common alerts and explore safe next steps for your system.', 'عام الرٹس سمجھیں اور محفوظ اگلے اقدامات دیکھیں۔', 'Aam alerts samjhein aur mehfooz aglay qadam dekhein.') },
+                { icon: Sun, image: '/images/solar-panels-with-inverters.jpg', alt: t('Solar panels connected to inverters', 'انورٹرز سے منسلک سولر پینلز', 'Inverters se juray solar panels'), title: t('Panels and inverters', 'پینلز اور انورٹرز', 'Panels aur inverters'), text: t('Keep your solar equipment details and installation information together.', 'اپنے سولر آلات اور تنصیب کی معلومات ایک جگہ رکھیں۔', 'Apne solar equipment aur installation ki maloomat aik jagah rakhein.') },
               ].map(({ icon: Icon, image, alt, title, text }) => (
                 <article key={title} className={`dashboard-feature-card rounded-2xl border p-5 sm:p-6 ${palette.panel}`}>
                   <div className="relative h-40 overflow-hidden rounded-xl sm:h-48">
@@ -686,7 +704,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
             <div>
               <p className={`dashboard-kicker ${dark ? 'text-emerald-300' : 'text-emerald-800'}`}>{t('Solar knowledge, within reach', 'سولر معلومات، آپ کے ساتھ', 'Solar maloomat, aap ke sath')}</p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{t('A clearer answer to every solar question.', 'ہر سولر سوال کا واضح جواب۔', 'Har solar sawal ka wazeh jawab.')}</h2>
-              <p className={`mt-4 max-w-md text-sm leading-6 ${palette.sub}`}>{t('Create an account, add your system location, and explore local weather and simple demo monitoring.', 'اکاؤنٹ بنائیں، اپنے سسٹم کا مقام درج کریں اور مقامی موسم اور آسان ڈیمو مانیٹرنگ دیکھیں۔', 'Account banayein, system location add karein aur local weather aur simple demo monitoring explore karein.')}</p>
+              <p className={`mt-4 max-w-md text-sm leading-6 ${palette.sub}`}>{t('Manage your solar system, check local conditions, and find clear answers in one place.', 'اپنے سولر سسٹم کو منظم کریں، مقامی صورتحال دیکھیں اور واضح جواب ایک جگہ حاصل کریں۔', 'Apna solar system manage karein, local conditions dekhein aur wazeh jawab aik jagah hasil karein.')}</p>
               <button type="button" onClick={onSignUp} className={`mt-6 inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs font-semibold transition ${dark ? 'bg-[#d9e584] text-[#20251f] hover:bg-[#eff5bd]' : 'bg-[#1d2921] text-white hover:bg-[#3b5940]'}`}>
                 {t('Get started with SolarCare', 'SolarCare شروع کریں', 'SolarCare shuru karein')}
                 <ArrowUpRight className="h-4 w-4" />
@@ -734,7 +752,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onSignUp }) =
             <button type="button" onClick={onLogin} className={`transition ${dark ? 'hover:text-emerald-300' : 'hover:text-emerald-800'}`}>{t('Log in', 'لاگ ان', 'Log in')}</button>
             <button type="button" onClick={onSignUp} className={`transition ${dark ? 'hover:text-emerald-300' : 'hover:text-emerald-800'}`}>{t('Create account', 'اکاؤنٹ بنائیں', 'Account banayen')}</button>
           </div>
-          <span>© {CURRENT_YEAR} SolarCare</span>
+          <span>© {today.getFullYear()} SolarCare</span>
         </footer>
       </div>
     </div>

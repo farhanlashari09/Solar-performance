@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSolar } from '../../context/SolarContext';
 import { useMaintenance } from '../../context/MaintenanceContext';
 import { useAuth } from '../../context/AuthContext';
+import { translatePortalText } from '../../i18n/portal';
+import { adminSystemsApi } from '../../services/api';
 import {
   LayoutDashboard,
   Activity,
@@ -11,12 +13,14 @@ import {
   Wrench,
   Users,
   MessageSquare,
-  Bell,
+  Database,
+  Layers,
+  Radio,
   Settings,
   LogOut,
   X,
   ChevronRight,
-  ShieldCheck,
+  type LucideIcon,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -32,15 +36,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen,
   onCloseMobile,
 }) => {
-  const { t, isRtl } = useLanguage();
+  const { t, isRtl, language } = useLanguage();
   const { unreadAlertCount } = useSolar();
   const { serviceRequests } = useMaintenance();
   const { logout, currentUser } = useAuth();
   const isAdmin = currentUser?.role === 'admin';
+  const [pendingConnectionCount, setPendingConnectionCount] = useState(0);
 
   const activeRequestsCount = serviceRequests.filter(r => r.status !== 'Completed').length;
 
-  const navItems = [
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingConnectionCount(0);
+      return;
+    }
+    let active = true;
+    const refreshCount = async () => {
+      const response = await adminSystemsApi.getPendingConnections();
+      if (active && response.success && Array.isArray(response.systems)) {
+        setPendingConnectionCount(response.systems.length);
+      }
+    };
+    void refreshCount();
+    const intervalId = window.setInterval(() => { void refreshCount(); }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [isAdmin]);
+
+  const clientNavItems: { id: string; label: string; icon: LucideIcon; badge?: number; badgeColor?: string }[] = [
     { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { id: 'performance', label: t.nav.performance, icon: Activity },
     { id: 'systems', label: t.nav.systems, icon: SunMedium },
@@ -60,9 +85,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     { id: 'technicians', label: t.nav.technicians, icon: Users },
     { id: 'assistant', label: t.nav.assistant, icon: MessageSquare },
-    { id: 'notifications', label: t.nav.notifications, icon: Bell },
     { id: 'profile', label: t.nav.profile, icon: Settings },
   ];
+
+  const adminNavItems: { id: string; label: string; icon: LucideIcon; badge?: number; badgeColor?: string }[] = [
+    { id: 'admin-overview', label: translatePortalText(language, 'Admin overview'), icon: LayoutDashboard },
+    { id: 'admin-systems', label: translatePortalText(language, 'Solar systems'), icon: SunMedium },
+    {
+      id: 'admin-approvals',
+      label: translatePortalText(language, 'Connection Approvals'),
+      icon: Radio,
+      badge: pendingConnectionCount || undefined,
+      badgeColor: 'bg-amber-500',
+    },
+    { id: 'admin-technicians', label: translatePortalText(language, 'Technician management'), icon: Users },
+    { id: 'admin-requests', label: translatePortalText(language, 'Service requests'), icon: Layers },
+    { id: 'admin-data', label: translatePortalText(language, 'Platform data'), icon: Database },
+    { id: 'profile', label: t.nav.profile, icon: Settings },
+  ];
+  const navItems = isAdmin ? adminNavItems : clientNavItems;
 
   const handleNavClick = (route: string) => {
     onNavigate(route);
@@ -77,49 +118,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
           Solar <span className="text-emerald-400">Care</span>
         </span>
         <button
+          type="button"
           onClick={onCloseMobile}
           className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
+          aria-label={translatePortalText(language, 'Close sidebar navigation')}
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Navigation List */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {isAdmin && (
-          <div className="mb-4">
-            <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Admin Navigation
-            </div>
-            <button
-              onClick={() => handleNavClick('admin')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                currentRoute === 'admin'
-                  ? 'bg-[#2e5f49] text-white shadow-sm shadow-black/20 font-semibold'
-                  : 'hover:bg-white/10 hover:text-white text-slate-200'
-              }`}
-            >
-              <span className="flex items-center gap-3">
-                <ShieldCheck className={`w-4 h-4 ${currentRoute === 'admin' ? 'text-white' : 'text-slate-400'}`} />
-                <span>Admin Control</span>
-              </span>
-              {currentRoute === 'admin' && <ChevronRight className={`w-3.5 h-3.5 ${isRtl ? 'rotate-180' : ''}`} />}
-            </button>
-            <div className="mx-3 mt-4 border-t border-white/10" />
-          </div>
-        )}
-
-        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-          <span>Client Navigation</span>
+      <nav
+        aria-label={translatePortalText(language, isAdmin ? 'Admin navigation' : 'Client navigation')}
+        className="flex-1 overflow-y-auto px-3 py-4"
+      >
+        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          {translatePortalText(language, isAdmin ? 'Admin workspace' : 'Client portal')}
         </div>
-
-        {navItems.map((item) => {
+        <div className="space-y-1">
+          {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentRoute === item.id;
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => handleNavClick(item.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                 isActive
                   ? 'bg-[#2e5f49] text-white shadow-sm shadow-black/20 font-semibold'
@@ -144,14 +169,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             </button>
           );
-        })}
-      </div>
+          })}
+        </div>
+      </nav>
 
       {/* Bottom section: Logout */}
       <div className="p-3 border-t border-slate-800/80 space-y-2 bg-slate-950/40">
         <button
+          type="button"
           onClick={() => logout()}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 transition-colors"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>{t.nav.logout}</span>
@@ -170,11 +197,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Drawer */}
       {isMobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
+          <button
+            type="button"
+            aria-label={translatePortalText(language, 'Close sidebar navigation')}
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
             onClick={onCloseMobile}
-          ></div>
-          <div className={`relative w-72 max-w-[80vw] h-full shadow-2xl z-10 ${isRtl ? 'mr-auto' : 'ml-auto'}`}>
+          />
+          <div className={`relative z-10 h-full w-72 max-w-[80vw] shadow-2xl ${isRtl ? 'mr-auto' : 'ml-auto'}`}>
             {navContent}
           </div>
         </div>

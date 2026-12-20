@@ -4,20 +4,28 @@ import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { db, isAdminEmail } from './db.js';
-import { generateSolarAIResponse } from './aiBrain.js';
+import { db } from './database.js';
+import { GoogleAuthError, verifyGoogleIdentityToken } from './googleAuth.js';
+import { generateSolarAIResponseWithProvider } from './aiBrain.js';
 import { sendOtpEmail, isValidEmail } from './mailer.js';
 import { canAccessSystem, configureAuth, createSession, requireAdmin, requireAuth, revokeSession } from './auth.js';
+import { registerInverterRoutes } from './inverterRoutes.js';
+import { registerServiceRequestRoutes } from './serviceRequestRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distPath = path.join(__dirname, '..', 'dist');
 
 dotenv.config();
-configureAuth(() => db.data.users, (user) => isAdminEmail(user.email));
+configureAuth(() => db.getUsers(), (user) => user.role === 'admin', db);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const withoutProviderToken = (system) => {
+  const safeSystem = { ...system };
+  delete safeSystem.apiKeyOrToken;
+  return safeSystem;
+};
 
 app.use(cors());
 app.use(express.json());
@@ -51,6 +59,44 @@ function validatePasswordComplexity(pw) {
 // ==========================================
 // 1. AUTHENTICATION & REGISTRATION ENDPOINTS
 // ==========================================
+
+app.get('/api/auth/config', (req, res) => {
+  res.json({ success: true, googleClientId: process.env.GOOGLE_CLIENT_ID || '' });
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    const identity = await verifyGoogleIdentityToken(req.body?.credential);
+    const user = db.createOrLinkGoogleUser(identity);
+    res.json({
+      success: true,
+      message: 'Google sign-in successful.',
+      token: createSession(user),
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        isVerified: user.isVerified,
+        preferredLanguage: user.preferredLanguage || 'en',
+        createdAt: user.createdAt,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    if (error instanceof GoogleAuthError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        errorCode: error.statusCode === 503 ? 'GOOGLE_AUTH_NOT_CONFIGURED' : 'GOOGLE_AUTH_FAILED',
+        message: error.message,
+      });
+    }
+    if (String(error?.message || '').includes('already linked')) {
+      return res.status(409).json({ success: false, errorCode: 'GOOGLE_ACCOUNT_CONFLICT', message: error.message });
+    }
+    console.error('Google sign-in failed:', error);
+    return res.status(500).json({ success: false, errorCode: 'GOOGLE_AUTH_FAILED', message: 'Google sign-in could not be completed.' });
+  }
+});
 
 // Screen A: Check if Email Already Exists
 app.post('/api/auth/check-email', (req, res) => {
@@ -183,7 +229,7 @@ app.post('/api/auth/register', (req, res) => {
         isVerified: newUser.isVerified,
         preferredLanguage: newUser.preferredLanguage || 'en',
         createdAt: newUser.createdAt,
-        role: isAdminEmail(cleanEmail) ? 'admin' : 'customer'
+        role: newUser.role
       }
     });
   } catch (err) {
@@ -217,7 +263,7 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   // 2. Password mismatch check
-  if (user.passwordHash !== password) {
+  if (!db.verifyPassword(user, password)) {
     return res.status(401).json({
       success: false,
       errorCode: 'INVALID_CREDENTIALS',
@@ -226,7 +272,6 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   // 3. Successful login
-  const isAdmin = isAdminEmail(cleanEmail);
   res.json({
     success: true,
     message: 'Login successful.',
@@ -238,7 +283,7 @@ app.post('/api/auth/login', (req, res) => {
       isVerified: user.isVerified,
       preferredLanguage: user.preferredLanguage || 'en',
       createdAt: user.createdAt,
-      role: isAdmin ? 'admin' : 'customer'
+      role: user.role
     }
   });
 });
@@ -349,18 +394,33 @@ app.post('/api/auth/forgot-password/reset', (req, res) => {
 
 // Solar system access is scoped to the identity established by the server session.
 app.get('/api/systems', requireAuth, (req, res) => {
-  const systems = db.getSolarSystemsForUser(req.user.id);
+  const systems = db.getSolarSystemsForUser(req.user.id).map(withoutProviderToken);
+  res.json({ success: true, systems });
+});
+
+app.get('/api/systems/user/:userId', requireAuth, (req, res) => {
+  if (req.params.userId !== req.user.id) {
+    return res.status(403).json({ success: false, message: 'You can only view your own solar systems.' });
+  }
+  const systems = db.getSolarSystemsForUser(req.user.id).map(withoutProviderToken);
   res.json({ success: true, systems });
 });
 
 // Add a new solar system for user
-app.post('/api/systems', requireAuth, (req, res) => {
-  const { name, location, capacityKw, inverterBrand, inverterModel, installationDate, panelCount, panelType, batteryCapacityKwh } = req.body;
+app.post('/api/systems', requireAuth, async (req, res) => {
+  const {
+    name, location, capacityKw, inverterBrand, inverterModel, installationDate,
+    panelCount, panelType, batteryCapacityKwh, latitude, longitude,
+  } = req.body;
   const parsedCapacity = Number(capacityKw);
+  const parsedLatitude = latitude === undefined ? 31.4697 : Number(latitude);
+  const parsedLongitude = longitude === undefined ? 74.4428 : Number(longitude);
   if (typeof name !== 'string' || !name.trim()
     || typeof location !== 'string' || !location.trim()
-    || !Number.isFinite(parsedCapacity) || parsedCapacity <= 0) {
-    return res.status(400).json({ success: false, message: 'System name, location, and a valid capacity are required.' });
+    || !Number.isFinite(parsedCapacity) || parsedCapacity <= 0
+    || !Number.isFinite(parsedLatitude) || parsedLatitude < -90 || parsedLatitude > 90
+    || !Number.isFinite(parsedLongitude) || parsedLongitude < -180 || parsedLongitude > 180) {
+    return res.status(400).json({ success: false, message: 'System name, location, valid capacity, and valid coordinates are required.' });
   }
 
   const newSystem = db.addSolarSystem({
@@ -375,77 +435,118 @@ app.post('/api/systems', requireAuth, (req, res) => {
     panelCount: Number.isFinite(Number(panelCount)) ? Number(panelCount) : 0,
     panelType: typeof panelType === 'string' ? panelType : '',
     batteryCapacityKwh: Number.isFinite(Number(batteryCapacityKwh)) ? Number(batteryCapacityKwh) : 0,
+    latitude: parsedLatitude,
+    longitude: parsedLongitude,
     createdAt: new Date().toISOString()
   });
 
-  res.status(201).json({ success: true, message: 'Solar system added successfully.', system: newSystem });
+  res.status(201).json({
+    success: true,
+    message: 'Solar system added successfully.',
+    system: newSystem,
+  });
 });
 
 // Update solar system
 app.put('/api/systems/:id', requireAuth, (req, res) => {
   const { id } = req.params;
-  const sys = db.data.solarSystems.find(s => s.id === id);
+  const sys = db.getSolarSystem(id);
   if (!sys || !canAccessSystem(req.user, sys)) {
     return res.status(404).json({ success: false, message: 'Solar system not found.' });
   }
-  const allowedFields = ['name', 'location', 'capacityKw', 'inverterBrand', 'inverterModel', 'installationDate', 'panelCount', 'panelType', 'batteryCapacityKwh'];
-  for (const field of allowedFields) {
-    if (Object.hasOwn(req.body, field)) sys[field] = req.body[field];
+  const allowedFields = ['name', 'location', 'capacityKw', 'inverterBrand', 'inverterModel', 'installationDate', 'panelCount', 'panelType', 'batteryCapacityKwh', 'latitude', 'longitude'];
+  const updates = Object.fromEntries(allowedFields.filter((field) => Object.hasOwn(req.body, field)).map((field) => [field, req.body[field]]));
+  if (Object.hasOwn(updates, 'capacityKw') && (!Number.isFinite(Number(updates.capacityKw)) || Number(updates.capacityKw) <= 0)) {
+    return res.status(400).json({ success: false, message: 'Capacity must be a positive number.' });
   }
-  db.save();
-  res.json({ success: true, message: 'Solar system updated.', system: sys });
+  if (Object.hasOwn(updates, 'latitude') && (!Number.isFinite(Number(updates.latitude)) || Number(updates.latitude) < -90 || Number(updates.latitude) > 90)) {
+    return res.status(400).json({ success: false, message: 'Latitude must be between -90 and 90.' });
+  }
+  if (Object.hasOwn(updates, 'longitude') && (!Number.isFinite(Number(updates.longitude)) || Number(updates.longitude) < -180 || Number(updates.longitude) > 180)) {
+    return res.status(400).json({ success: false, message: 'Longitude must be between -180 and 180.' });
+  }
+  if (Object.hasOwn(updates, 'latitude')) updates.latitude = Number(updates.latitude);
+  if (Object.hasOwn(updates, 'longitude')) updates.longitude = Number(updates.longitude);
+  if (Object.hasOwn(updates, 'capacityKw')) updates.capacityKw = Number(updates.capacityKw);
+  const system = db.updateSolarSystem(id, updates);
+  res.json({ success: true, message: 'Solar system updated.', system: withoutProviderToken(system) });
 });
 
 // Delete solar system
 app.delete('/api/systems/:id', requireAuth, (req, res) => {
   const { id } = req.params;
-  const existing = db.data.solarSystems.find(s => s.id === id);
+  const existing = db.getSolarSystem(id);
   if (!existing || !canAccessSystem(req.user, existing)) {
     return res.status(404).json({ success: false, message: 'Solar system not found.' });
   }
-  db.data.solarSystems = db.data.solarSystems.filter(s => s.id !== id);
-  db.save();
+  db.deleteSolarSystem(id);
   res.json({ success: true, message: 'Solar system deleted.' });
 });
 
 app.get('/api/admin/systems', requireAuth, requireAdmin, (req, res) => {
-  const usersById = new Map(db.data.users.map((user) => [user.id, user]));
-  const systems = db.data.solarSystems.map((system) => {
-    const owner = usersById.get(system.userId);
-    return {
-      ...system,
-      owner: owner ? { id: owner.id, name: owner.name, email: owner.email } : null,
-    };
-  });
+  const systems = db.getAllSolarSystemsWithOwners();
   res.json({
     success: true,
     systems,
   });
 });
 
-// ==========================================
-// 3. SERVICE REQUESTS ENDPOINTS
-// ==========================================
+registerInverterRoutes(app, { db, requireAuth, requireAdmin, canAccessSystem });
+registerServiceRequestRoutes(app, { db, requireAuth, requireAdmin });
 
-app.get('/api/requests/user/:userId', (req, res) => {
-  const { userId } = req.params;
-  const requests = db.getServiceRequestsForUser(userId);
-  res.json({ success: true, requests });
+app.get('/api/technicians', requireAuth, (req, res) => {
+  res.json({ success: true, technicians: db.getTechnicians() });
 });
 
-app.post('/api/requests', (req, res) => {
-  const newReq = db.addServiceRequest(req.body);
-  res.status(201).json({ success: true, request: newReq });
-});
-
-app.patch('/api/requests/:id', (req, res) => {
-  const { id } = req.params;
-  const { status, note } = req.body;
-  const updated = db.updateServiceRequestStatus(id, status, note);
-  if (!updated) {
-    return res.status(404).json({ success: false, message: 'Request not found.' });
+app.post('/api/technicians', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const technician = db.saveTechnician(req.body || {});
+    res.status(201).json({ success: true, technician });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
   }
-  res.json({ success: true, request: updated });
+});
+
+app.patch('/api/technicians/:id', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const technician = db.updateTechnician(req.params.id, req.body || {});
+    if (!technician) return res.status(404).json({ success: false, message: 'Technician not found.' });
+    res.json({ success: true, technician });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+app.delete('/api/technicians/:id', requireAuth, requireAdmin, (req, res) => {
+  if (!db.deleteTechnician(req.params.id)) {
+    return res.status(404).json({ success: false, message: 'Technician not found.' });
+  }
+  res.json({ success: true });
+});
+
+app.post('/api/technicians/reset', requireAuth, requireAdmin, (req, res) => {
+  try {
+    res.json({ success: true, technicians: db.resetTechnicians() });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.get('/api/alerts', requireAuth, (req, res) => {
+  res.json({ success: true, alerts: db.getAlertsForUser(req.user.id) });
+});
+
+app.patch('/api/alerts/read-all', requireAuth, (req, res) => {
+  res.json({ success: true, alerts: db.markAllAlertsAsRead(req.user.id) });
+});
+
+app.patch('/api/alerts/:id/read', requireAuth, (req, res) => {
+  if (typeof req.body?.isRead !== 'boolean') {
+    return res.status(400).json({ success: false, message: 'isRead must be a boolean.' });
+  }
+  const alert = db.updateAlertReadState(req.user.id, req.params.id, req.body.isRead);
+  if (!alert) return res.status(404).json({ success: false, message: 'Alert not found.' });
+  res.json({ success: true, alert });
 });
 
 // ==========================================
@@ -453,20 +554,7 @@ app.patch('/api/requests/:id', (req, res) => {
 // ==========================================
 
 app.get('/api/database/overview', requireAuth, requireAdmin, (req, res) => {
-  res.json({
-    success: true,
-    stats: {
-      totalUsers: db.data.users.length,
-      totalSolarSystems: db.data.solarSystems.length,
-      totalServiceRequests: db.data.serviceRequests.length,
-      registeredEmails: db.data.users.map(u => ({ email: u.email, name: u.name, createdAt: u.createdAt })),
-    },
-    raw: {
-      users: db.data.users.map(u => ({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt })),
-      systemsCount: db.data.solarSystems.length,
-      requestsCount: db.data.serviceRequests.length,
-    }
-  });
+  res.json({ success: true, ...db.getDatabaseOverview() });
 });
 
 app.post('/api/database/reset', requireAuth, requireAdmin, (req, res) => {
@@ -478,13 +566,16 @@ app.post('/api/database/reset', requireAuth, requireAdmin, (req, res) => {
 // 5. SOLAR ASSISTANT CHATBOT AI ENDPOINT
 // ==========================================
 
-app.post('/api/chat', (req, res) => {
+app.post('/api/chat', async (req, res) => {
   const { query, language } = req.body;
-  if (!query || !query.trim()) {
+  if (typeof query !== 'string' || !query.trim()) {
     return res.status(400).json({ success: false, message: 'Query cannot be empty.' });
   }
+  if (query.length > 2000) {
+    return res.status(413).json({ success: false, message: 'Please keep assistant questions under 2,000 characters.' });
+  }
 
-  const aiResult = generateSolarAIResponse(query, language);
+  const aiResult = await generateSolarAIResponseWithProvider(query.trim(), language);
   res.json({
     success: true,
     reply: aiResult.reply,
